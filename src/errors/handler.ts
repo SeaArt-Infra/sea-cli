@@ -10,6 +10,9 @@ export function handleError(err: unknown): never {
       process.stderr.write(JSON.stringify(err.toJSON(), null, 2) + '\n');
     } else {
       process.stderr.write(`\nError: ${err.message}\n`);
+      if (err.taskId) {
+        process.stderr.write(`\n  Task ID: ${err.taskId}\n`);
+      }
       if (err.hint) {
         process.stderr.write(`\n  ${err.hint.split('\n').join('\n  ')}\n`);
       }

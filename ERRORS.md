@@ -36,14 +36,20 @@ Complete error scenario reference for `sac`. Useful for agents handling failures
 | Scenario | Message | Exit Code |
 |---|---|---|
 | `--prompt` missing in non-interactive mode | `Missing required argument: --prompt` | 2 |
-| Unknown `--model` value | `Unknown model "x". Valid options: ...` | 2 |
+| Unknown `--model` value | `Unknown model "x". Run \`sac generate image --list-models\` to see all options.` | 2 |
 | API returns no `model_ver_no` match | `no model_ver_no found in request` (from API, HTTP 400) | 1 |
-| Task fails on server | `Task failed.` | 1 |
-| Polling exceeds `--timeout` | `Task timed out.` | 5 |
-| Network error during polling | Retries up to 3 times, then: `Network request failed.` | 6 |
+| Task fails on server | `Task failed: <api error_message>` | 1 |
+| Polling exceeds `--timeout` | `Task timed out.` + task_id + hint to resume | 5 |
+| Network error during polling | Retries up to 3 times, then re-throws + task_id + hint to resume | 6 |
 | API returns 401/403 | `Authentication failed (HTTP 4xx). URL: ...` | 3 |
 | API returns 429 | `Rate limit exceeded. <api message>` | 4 |
 | API returns 408/504 | `Request timed out (HTTP 4xx).` | 5 |
+
+**Task ID recovery:** If polling fails after the task is created (network error or timeout), the task ID is
+included in the error so the generation is not lost:
+
+- **text mode** stderr: `Task ID: <id>` + `Task is still running. Resume with: sac generate task <id> --wait`
+- **json mode** stderr: `{ "error": { ..., "task_id": "<id>", "hint": "..." } }`
 
 ## generate task
 
@@ -51,6 +57,9 @@ Complete error scenario reference for `sac`. Useful for agents handling failures
 |---|---|---|
 | No task ID provided | `Task ID is required.` | 2 |
 | Task not found (API 404) | `API error: ... (HTTP 404)` | 1 |
+| `--wait`: task fails on server | `Task failed: <api error_message>` | 1 |
+| `--wait`: exceeds `--timeout` | `Task timed out.` | 5 |
+| `--wait`: network error during poll | Retries up to 3 times, then: `Network request failed.` | 6 |
 
 ## chat
 
@@ -134,6 +143,19 @@ When output is JSON (piped or `--output json`), errors are written to stderr as:
     "code": 3,
     "message": "Authentication failed (HTTP 403).",
     "hint": "Check status: sac auth status\nRe-authenticate: sac auth login --api-key <key>"
+  }
+}
+```
+
+When a polling failure occurs after a task was created, `task_id` is included:
+
+```json
+{
+  "error": {
+    "code": 6,
+    "message": "Network request failed.",
+    "task_id": "abc123",
+    "hint": "Task is still running. Resume with: sac generate task abc123 --wait"
   }
 }
 ```

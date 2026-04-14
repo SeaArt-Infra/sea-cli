@@ -53,6 +53,8 @@ export async function pollTask(config: Config, opts: PollOptions): Promise<TaskR
           await new Promise(r => setTimeout(r, intervalSec * 1000));
           continue;
         }
+        // Network exhausted — attach task_id so the caller can surface it
+        if (err instanceof CLIError) err.taskId = opts.taskId;
         throw err;
       }
 
@@ -82,9 +84,11 @@ export async function pollTask(config: Config, opts: PollOptions): Promise<TaskR
     spinner.stop();
   }
 
-  throw new CLIError(
+  const timeoutErr = new CLIError(
     'Task timed out.',
     ExitCode.TIMEOUT,
-    'Try increasing --timeout or check the task status manually.',
+    `Task is still running. Resume with: sac generate task ${opts.taskId} --wait`,
   );
+  timeoutErr.taskId = opts.taskId;
+  throw timeoutErr;
 }
