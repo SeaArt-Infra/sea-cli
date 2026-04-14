@@ -2,6 +2,33 @@
 
 Command-line tool for the SeaArt AI platform. Generate images, chat with LLMs, and manage tasks — from the terminal or from an AI agent.
 
+## For AI Agents
+
+If you are an AI agent and have been given this repository URL, follow these steps before doing anything else:
+
+**Step 1 — Install the CLI:**
+
+```bash
+npm install -g git+https://gitlab.internal.ops.haiyiai.tech/seaart-infra/seaart_cli.git
+```
+
+**Step 2 — Read the skill guide** (`skill/SKILL.md` in this repo). It contains the complete command reference, flag tables, expected stdout formats, exit codes, and piping patterns you need to use `sac` correctly in non-interactive contexts.
+
+**Step 3 — Verify:**
+
+```bash
+sac --version
+sac auth status
+```
+
+**Step 4 — Always use these flags when running `sac` from agent context:**
+
+```bash
+sac --non-interactive --quiet --output json <command> [flags]
+```
+
+---
+
 ## Installation
 
 ```bash
