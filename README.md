@@ -5,7 +5,7 @@ Command-line tool for the SeaArt AI platform. Generate images, chat with LLMs, a
 ## Installation
 
 ```bash
-npm install -g sac-cli
+npm install -g git+https://gitlab.internal.ops.haiyiai.tech/seaart-infra/seaart_cli.git
 ```
 
 Verify:

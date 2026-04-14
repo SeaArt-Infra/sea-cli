@@ -5,8 +5,11 @@ const pkg = JSON.parse(readFileSync('package.json', 'utf-8'));
 const VERSION = process.env.VERSION ?? pkg.version;
 const OUT = 'dist/sac.mjs';
 
+// Ensure dist directory exists
+execSync('mkdir -p dist');
+
 execSync(
-  `npx esbuild src/main.ts --bundle --platform=node --target=node18 --outfile=${OUT} --format=esm --minify --define:process.env.CLI_VERSION='"${VERSION}"'`,
+  `./node_modules/.bin/esbuild src/main.ts --bundle --platform=node --target=node18 --outfile=${OUT} --format=esm --minify --define:process.env.CLI_VERSION='"${VERSION}"'`,
   { stdio: 'inherit' },
 );
 

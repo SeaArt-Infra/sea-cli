@@ -13,6 +13,7 @@
     "dist/sac.mjs"
   ],
   "scripts": {
+    "prepare": "node build.ts",
     "dev": "node --loader ts-node/esm src/main.ts",
     "build": "node build.ts",
     "build:esbuild": "npx esbuild src/main.ts --bundle --platform=node --target=node18 --outfile=dist/sac.mjs --format=esm --minify --define:process.env.CLI_VERSION='\"0.1.0\"' && printf '#!/usr/bin/env node\\n' | cat - dist/sac.mjs > dist/tmp && mv dist/tmp dist/sac.mjs && chmod +x dist/sac.mjs",
@@ -20,7 +21,8 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@clack/prompts": "^0.7.0"
+    "@clack/prompts": "^0.7.0",
+    "esbuild": "^0.25.0"
   },
   "devDependencies": {
     "@types/bun": "latest",
