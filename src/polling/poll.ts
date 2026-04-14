@@ -70,7 +70,10 @@ export async function pollTask(config: Config, opts: PollOptions): Promise<TaskR
 
       if (status === 'failed') {
         spinner.stop('Failed.');
-        throw new CLIError('Task failed.', ExitCode.GENERAL);
+        const apiErr = data.error as { code?: number; error_message?: string } | null | undefined;
+        const detail = apiErr?.error_message ?? (apiErr ? JSON.stringify(apiErr) : undefined);
+        const msg = detail ? `Task failed: ${detail}` : 'Task failed.';
+        throw new CLIError(msg, ExitCode.GENERAL);
       }
 
       await new Promise(r => setTimeout(r, intervalSec * 1000));
