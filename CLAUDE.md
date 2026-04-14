@@ -1,0 +1,256 @@
+# SAC — SeaArt CLI 开发注意事项
+
+## 项目概述
+
+`sac` 是 SeaArt AI 平台的命令行工具，对接两条网关：
+- **多模态网关**（图像生成）：`https://openresty-gateway.api.seaart.ai/model`
+- **LLM 网关**（对话）：`https://openresty-gateway.api.seaart.ai/llm`
+
+认证：统一使用 `Authorization: Bearer <token>`，无其他认证方式。
+
+---
+
+## 构建
+
+```bash
+npm run build        # 使用 build.ts（推荐，会打印包大小）
+npm run build:esbuild  # 直接调 esbuild（效果相同）
+```
+
+- 运行时：Node.js ≥ 18，**不使用 bun**（该机器没有安装）
+- 产物：`dist/sac.mjs`（单文件 bundle，带 shebang `#!/usr/bin/env node`）
+- 打包发布：`npm pack` → `sac-cli-x.x.x.tgz`，`npm install -g` 全局安装
+- 版本号通过 `process.env.CLI_VERSION` 注入，来源是 `package.json` 的 `version` 字段
+
+---
+
+## 目录结构
+
+```
+src/
+  main.ts              # 入口：argv 解析、auth 检查、分发命令
+  command.ts           # Command 接口、defineCommand、GLOBAL_OPTIONS
+  registry.ts          # 命令注册表 + help 渲染（含 ASCII logo）
+  args.ts              # flag 解析器（自研，非第三方库）
+  config/
+    schema.ts          # Config / ConfigFile 接口、网关常量、parseConfigFile
+    loader.ts          # loadConfig()：flag > env > 配置文件 > 默认值
+    paths.ts           # ~/.sac/config.json 路径
+  client/
+    http.ts            # request() / requestJson()，统一注入 Bearer token
+    endpoints.ts       # 所有 API 端点 URL 的集中定义
+    stream.ts          # SSE 解析器（async generator）
+  errors/
+    base.ts            # CLIError（携带 exitCode + hint）
+    codes.ts           # ExitCode 枚举
+    handler.ts         # handleError()：顶层错误格式化 + exit
+  output/
+    formatter.ts       # detectOutputFormat() + formatOutput()
+    json.ts / text.ts  # 具体格式化实现
+    progress.ts        # createSpinner()（仅 TTY）
+  polling/
+    poll.ts            # pollTask()：轮询生成任务状态
+  files/
+    download.ts        # downloadFile()：流式下载图片
+  utils/
+    env.ts             # isInteractive()
+    prompt.ts          # promptText() / promptConfirm() / failIfMissing()
+    token.ts           # maskToken()（日志脱敏）
+  types/
+    flags.ts           # GlobalFlags 接口
+  commands/
+    auth/              # login / status / logout
+    generate/          # image / task
+    chat/              # index（对话）/ models（列出模型）/ set-model（设默认）
+    config/            # show / set
+```
+
+---
+
+## 命令注册
+
+所有命令在 `src/registry.ts` 注册，路径即命令名（空格分隔）：
+
+```typescript
+export const registry = new CommandRegistry({
+  'auth login':     authLogin,
+  'chat':           chat,
+  'chat models':    chatModels,
+  'chat set-model': chatSetModel,
+  // ...
+});
+```
+
+**新增命令时必须做三件事：**
+1. 在 `registry.ts` 顶部 import
+2. 在 `new CommandRegistry({...})` 里注册
+3. 在 `printRootHelp()` 的 help 文本里加一行描述
+
+如果命令不需要 API Key（如 `config show`），还要加入 `main.ts` 的 `NO_AUTH_SETUP` 数组。
+
+---
+
+## flag 解析器（args.ts）
+
+自研，不依赖第三方。规则：
+
+- `--flag`（无 `<value>`）→ boolean
+- `--flag <value>` 或 `--flag=value` → string
+- `type: 'number'` → 自动 `Number(value)`
+- `type: 'array'` → 每次出现追加到数组，支持 `--message "a" --message "b"`
+- `OptionDef.type` 字段决定解析方式，**不写 type 且 flag 含 `<>` 时默认 string**
+
+flag 名称规则：`--some-flag` → camelCase `someFlag`（`kebabToCamel` 转换）。
+
+**已知限制：** 短参数（`-x`）只跳过，不解析值；positional 参数通过 `flags._positional` 传递。
+
+---
+
+## 配置系统
+
+优先级（高到低）：命令行 flag → 环境变量 → `~/.sac/config.json` → 默认值
+
+| 功能 | 环境变量 | 配置文件字段 |
+|---|---|---|
+| API Key | `SAC_API_KEY` | `api_key` |
+| 输出格式 | `SAC_OUTPUT` | `output` |
+| 超时 | `SAC_TIMEOUT` | `timeout` |
+| 默认图像模型 | — | `default_image_model` |
+| 默认 Chat 模型 | — | `default_chat_model` |
+| 多模态网关 URL | `SAC_MULTIMODAL_BASE_URL` | `multimodal_base_url` |
+| LLM 网关 URL | `SAC_LLM_BASE_URL` | `llm_base_url` |
+
+`~/.sac/config.json` 权限 600，写入时先写 `.tmp` 再 rename（原子操作）。
+
+---
+
+## 多模态 API（图像生成）
+
+### 端点
+- 创建任务：`POST /model/v1/generation`
+- 查询任务：`GET /model/v1/generation/task/{id}`
+
+### 请求体结构
+```json
+{
+  "model": "sdxl",
+  "dash_scope": true,
+  "moderation": true,
+  "input": [{
+    "params": {
+      "prompt": "...",
+      "n_iter": 1,
+      "action": 0,
+      "model_ver_no": "c9090ffbe5649de2f34cfe5b865d50fe"
+    }
+  }],
+  "metadata": {}
+}
+```
+
+### 关键注意事项
+
+**`model_ver_no` 是必填字段**，API 文档未说明枚举值。缺少时报 400 `"no model_ver_no found in request"`。已知的版本 ID 在 `src/commands/generate/image.ts` 的 `DEFAULT_MODEL_VER` map 中维护：
+
+```typescript
+export const DEFAULT_MODEL_VER: Partial<Record<ImageModel, string>> = {
+  sdxl: 'c9090ffbe5649de2f34cfe5b865d50fe',
+};
+```
+
+其他模型（flux、anima 等）还没有拿到对应的 `model_ver_no`，用户可通过 `--model-ver-no` 手动指定。**每次验证一个新模型，都要把版本 ID 加入这个 map。**
+
+**`action` 字段含义：**
+- `0` = text-to-image
+- `1` = image-to-image（需同时传 `input[].content[{type:"image", url:...}]`）
+- `3` = t2i + controlnet
+- `5` = i2i + controlnet
+
+**任务状态轮询（`poll.ts`）：** 间隔 3 秒，超时取 `config.timeout`（默认 300s）。状态字段为小写字符串：`in_progress` / `completed` / `failed`。`progress` 字段范围 0~1。
+
+**图片 URL 路径：** `response.output[].content[].url`
+
+### 支持的模型
+`flux`, `flux2`, `flux2_klein`, `sdxl`, `sd3.5`, `sd15`, `z_image`, `z_image_turbo`, `anima`, `chroma`, `kontext`
+
+默认模型：`sdxl`
+
+---
+
+## LLM API（对话）
+
+### 端点
+- 对话：`POST /llm/v1/chat/completions`
+- 列出模型：`GET /llm/v1/models`
+
+标准 OpenAI 兼容格式，支持流式（`stream: true`）和非流式。
+
+**默认模型：`deepseek-v3-0324`**（在 `src/commands/chat/index.ts` 的 `DEFAULT_CHAT_MODEL` 常量定义）
+
+持久化默认模型：`sac chat set-model --model <id>`，写入 `~/.sac/config.json` 的 `default_chat_model`。
+
+流式模式下用 `src/client/stream.ts` 的 `parseSSE()` 逐 token 输出，`[DONE]` 信号终止。
+
+---
+
+## 输出格式
+
+- TTY 环境 → `text` 格式（人类友好）
+- 管道 / 非 TTY → `json` 格式（机器友好）
+- 可通过 `--output json/text` 或 `SAC_OUTPUT` 强制覆盖
+
+错误信息统一写 stderr，`handleError()` 根据当前 format 输出纯文本或 JSON 结构体。
+
+---
+
+## 错误体系
+
+```
+CLIError(message, exitCode, hint?)
+  .toJSON() → { error: { code, message, hint? } }
+```
+
+| ExitCode | 值 | 含义 |
+|---|---|---|
+| SUCCESS | 0 | 正常 |
+| GENERAL | 1 | 通用错误 |
+| USAGE | 2 | 参数错误 |
+| AUTH | 3 | 认证失败 |
+| QUOTA | 4 | 配额超限 |
+| TIMEOUT | 5 | 超时 |
+| NETWORK | 6 | 网络错误 |
+| CONTENT_FILTER | 10 | 内容过滤 |
+
+所有 API 错误在 `src/errors/api.ts` 的 `mapApiError()` 统一映射。HTTP 4xx/5xx 时，错误消息里会附上请求 URL，方便调试。
+
+---
+
+## 网络代理
+
+本地调试必须走代理。Node.js `fetch`（Node 18+）识别**大写**环境变量：
+
+```bash
+HTTPS_PROXY=http://127.0.0.1:9990 HTTP_PROXY=http://127.0.0.1:9990 sac <command>
+```
+
+注意：`https_proxy`（小写）对 Node.js `fetch` **无效**，但对 curl 有效。
+
+---
+
+## 交互式提示
+
+- `promptText()` / `promptConfirm()` 封装在 `src/utils/prompt.ts`，底层用 `@clack/prompts`
+- 所有命令统一调用这两个工具函数，**不要直接 import `@clack/prompts`**
+- `failIfMissing(flagName, context)` 用于非交互模式下必填参数缺失时抛出 `CLIError`
+- `isInteractive()` 检查是否 TTY + 非 `--non-interactive` 模式
+
+---
+
+## 新增命令 checklist
+
+1. 在 `src/commands/<category>/` 下新建文件，用 `defineCommand()` 定义
+2. `src/registry.ts`：import + 注册 + help 文本加一行
+3. 如果不需要 auth：加入 `main.ts` 的 `NO_AUTH_SETUP`
+4. 如果有新端点：先加到 `src/client/endpoints.ts`，不要在命令文件里硬编码 URL
+5. 错误一律用 `CLIError`，不要 `throw new Error()`
+6. 构建验证：`npm run build`，然后用代理做端到端测试
