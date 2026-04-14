@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { default as generateImageCommand } from '../../../src/commands/generate/image.ts';
-import { DEFAULT_MODEL_VER } from '../../../src/commands/generate/image.ts';
+import { DEFAULT_MODEL_VER } from '../../../src/commands/generate/providers/seaart.ts';
 import type { Config } from '../../../src/config/schema.ts';
 
 function makeConfig(overrides: Partial<Config> = {}): Config {

@@ -13,7 +13,7 @@ import chatSetModel  from './commands/chat/set-model';
 import update        from './commands/update/index';
 import configShow    from './commands/config/show';
 import configSet     from './commands/config/set';
-import { IMAGE_MODELS } from './commands/generate/image';
+import { allModels } from './commands/generate/image';
 
 export type { Command, OptionDef } from './command';
 
@@ -173,7 +173,7 @@ ${b('Commands:')}
   ${a('config set')}          ${d('Set a configuration value')}
 
 ${b('Image Models:')}
-  ${d(IMAGE_MODELS.join(', '))}
+  ${d(allModels().join(', '))}
 
 ${b('Global Flags:')}
   ${a('--api-key <token>')}       ${d('Bearer token (overrides config)')}
