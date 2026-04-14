@@ -40,6 +40,7 @@ export default defineCommand({
     { flag: '--steps <n>',              description: 'Inference steps (SeaArt models)', type: 'number' },
     { flag: '--seed <n>',               description: 'Random seed', type: 'number' },
     { flag: '--cfg-scale <n>',          description: 'CFG / guidance scale (SeaArt models)', type: 'number' },
+    { flag: '--denoise <n>',            description: 'Denoise strength [0,1] (z_image / z_image_turbo, default: 0.7)', type: 'number' },
     { flag: '--negative-prompt <text>', description: 'Negative prompt (SeaArt models)' },
     { flag: '--image-url <url>',        description: 'Input image URL (i2i / edit models)' },
     { flag: '--scale <n>',              description: 'Edit strength [0,1] (Volces edit models)', type: 'number' },

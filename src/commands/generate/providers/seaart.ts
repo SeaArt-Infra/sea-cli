@@ -15,10 +15,17 @@ export const SEAART_MODELS = [
   'kontext',
 ] as const;
 
+const SDXL_VER = 'c9090ffbe5649de2f34cfe5b865d50fe';
+
 /** Default model_ver_no per model. Override with --model-ver-no. */
 export const DEFAULT_MODEL_VER: Partial<Record<string, string>> = {
-  sdxl: 'c9090ffbe5649de2f34cfe5b865d50fe',
+  sdxl:         SDXL_VER,
+  z_image:      SDXL_VER,
+  z_image_turbo: SDXL_VER,
 };
+
+/** Models that require a `denoise` field (z_image family). */
+const DENOISE_MODELS = new Set(['z_image', 'z_image_turbo']);
 
 registerProvider({
   provider: 'seaart',
@@ -40,6 +47,7 @@ registerProvider({
     if (flags.seed !== undefined) params.seed            = flags.seed as number;
     if (flags.cfgScale !== undefined) params.cfg_scale   = flags.cfgScale as number;
     if (flags.negativePrompt)     params.negative_prompt = flags.negativePrompt as string;
+    if (DENOISE_MODELS.has(model)) params.denoise = (flags.denoise as number | undefined) ?? 0.7;
 
     const inputItem: Record<string, unknown> = { params };
     if (flags.imageUrl) {
