@@ -100,6 +100,7 @@ export async function selfUpdate(currentVersion: string, opts: { quiet: boolean;
     throw new Error(
       `Update failed: ${(err as Error).message}\n` +
       `Try manually:\n  git clone --branch ${latest} ${REPO_URL} /tmp/sac && npm install -g /tmp/sac`,
+      { cause: err },
     );
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });

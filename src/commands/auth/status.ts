@@ -1,5 +1,5 @@
 import { defineCommand } from '../../command';
-import { readConfigFile, writeConfigFile } from '../../config/loader';
+import { readConfigFile } from '../../config/loader';
 import { maskToken } from '../../utils/token';
 import type { Config } from '../../config/schema';
 import type { GlobalFlags } from '../../types/flags';
