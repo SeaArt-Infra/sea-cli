@@ -17,10 +17,9 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test"
   },
-  "dependencies": {
-    "@clack/prompts": "^0.7.0"
-  },
+  "dependencies": {},
   "devDependencies": {
+    "@clack/prompts": "^0.7.0",
     "@types/bun": "latest",
     "esbuild": "^0.25.0",
     "typescript": "^5.8.3"
