@@ -10,17 +10,27 @@
 
 ---
 
-## 构建
+## 构建 & 检查
 
 ```bash
-npm run build        # 使用 build.ts（推荐，会打印包大小）
-npm run build:esbuild  # 直接调 esbuild（效果相同）
+npm run build        # 构建 dist/sac.mjs（会打印包大小）
+npm run lint         # ESLint 静态检查（src/ test/ build.ts）
+npm run typecheck    # TypeScript 类型检查（不输出文件）
+npm test             # 编译并运行测试（62 个用例）
 ```
 
 - 运行时：Node.js ≥ 18，**不使用 bun**（该机器没有安装）
 - 产物：`dist/sac.mjs`（单文件 bundle，带 shebang `#!/usr/bin/env node`）
 - 打包发布：`npm pack` → `sac-cli-x.x.x.tgz`，`npm install -g` 全局安装
 - 版本号通过 `process.env.CLI_VERSION` 注入，来源是 `package.json` 的 `version` 字段
+
+### 提交前检查清单
+
+```bash
+npm run lint && npm run typecheck && npm test && npm run build
+```
+
+四项全绿才提交。
 
 ---
 

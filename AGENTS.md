@@ -18,16 +18,23 @@ Guidelines for humans and AI agents contributing to this repository.
 ```bash
 npm install          # Install dependencies
 npm run build        # Build dist/sac.mjs
+npm run lint         # ESLint static analysis (src/ test/ build.ts)
 npm run typecheck    # Type-check without emitting
-
-# Run directly from source (requires ts-node)
-npm run dev -- generate image --prompt "test"
+npm test             # Compile and run tests (62 cases)
 
 # Build and run
 npm run build && node dist/sac.mjs --help
 ```
 
-Build output: `dist/sac.mjs` (~80KB, single file with shebang).
+Build output: `dist/sac.mjs` (~83KB, single file with shebang).
+
+### Pre-commit checklist
+
+```bash
+npm run lint && npm run typecheck && npm test && npm run build
+```
+
+All four must pass before committing.
 
 ## Project Structure
 
