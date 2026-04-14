@@ -77,15 +77,20 @@ async function sendMessage(
   }
 }
 
-function readLine(prompt: string): Promise<string | null> {
-  return new Promise(resolve => {
-    const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
-    rl.question(prompt, answer => {
-      rl.close();
-      resolve(answer);
-    });
-    rl.on('close', () => resolve(null));
-  });
+function makeReadLine() {
+  const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+  let resolveFn: ((v: string | null) => void) | null = null;
+
+  rl.on('line', line => { resolveFn?.(line); resolveFn = null; });
+  rl.on('close', () => { resolveFn?.(null); resolveFn = null; });
+
+  return {
+    prompt(text: string): Promise<string | null> {
+      process.stdout.write(text);
+      return new Promise(resolve => { resolveFn = resolve; });
+    },
+    close() { rl.close(); },
+  };
 }
 
 export default defineCommand({
@@ -184,14 +189,20 @@ export default defineCommand({
     const sessionHistory: ChatMessage[] = [];
     if (system) sessionHistory.push({ role: 'system', content: system });
 
-    while (true) {
-      const userInput = await readLine('You: ');
+    const rl = makeReadLine();
 
-      // null = EOF (Ctrl+D), empty = blank line
-      if (userInput === null || userInput.trim() === '' || userInput.trim() === 'exit' || userInput.trim() === 'quit') {
+    while (true) {
+      const userInput = await rl.prompt('You: ');
+
+      // null = EOF (Ctrl+D)
+      if (userInput === null || userInput.trim() === 'exit' || userInput.trim() === 'quit') {
         process.stderr.write('\nBye.\n');
+        rl.close();
         break;
       }
+
+      // empty line — just re-prompt
+      if (userInput.trim() === '') continue;
 
       sessionHistory.push({ role: 'user', content: userInput.trim() });
 
