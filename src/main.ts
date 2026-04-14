@@ -3,6 +3,7 @@ import { registry } from './registry';
 import { GLOBAL_OPTIONS } from './command';
 import { handleError } from './errors/handler';
 import { loadConfig, readConfigFile } from './config/loader';
+import { checkForUpdate } from './updater';
 
 const CLI_VERSION = process.env.CLI_VERSION ?? '0.1.0';
 
@@ -32,6 +33,7 @@ async function main() {
 
   if (argv.includes('--version') || argv.includes('-v')) {
     console.log(`sac ${CLI_VERSION}`);
+    await checkForUpdate(CLI_VERSION);
     process.exit(0);
   }
 

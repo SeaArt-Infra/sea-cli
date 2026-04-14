@@ -108,7 +108,41 @@ Config file is written atomically (`.tmp` → rename). Permissions: 600.
 
 - Branch: `main`
 - Commit style: `feat:`, `fix:`, `chore:`, `docs:`
+- Breaking changes: `BREAKING CHANGE:` in commit body + bump MAJOR version
 - Do not commit `node_modules/`, `dist/`, `*.tgz`
+
+## Versioning & Releases
+
+Version format: `MAJOR.MINOR.PATCH` (Semantic Versioning)
+
+| Change type | Bump |
+|---|---|
+| New command / optional flag | MINOR |
+| Bug fix, docs, refactor | PATCH |
+| Remove/rename command, flag, or JSON output field | MAJOR |
+
+**Release steps:**
+1. Update `version` in `package.json`
+2. `npm run build`
+3. `git tag v0.x.x && git push origin v0.x.x`
+
+The `sac --version` command auto-checks GitLab for the latest tag (`src/updater.ts`). The check times out after 3s and fails silently — it never blocks the command.
+
+## Backward Compatibility (Mandatory)
+
+Every new feature MUST be backward compatible. Agents parse `--output json` output programmatically — breaking changes cause silent failures.
+
+**Never (without MAJOR bump):**
+- Remove or rename an existing command, subcommand, or flag
+- Change a JSON output field name or type
+- Change the meaning of an exit code
+
+**Always safe:**
+- Add new commands or optional flags
+- Add new fields to JSON output
+- Fix bugs without changing the happy-path output format
+
+Before merging, ask: *Would existing agent scripts that parse `--output json` or check `$?` break?* If yes → MAJOR bump required.
 
 ## Common Tasks
 

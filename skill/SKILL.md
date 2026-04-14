@@ -10,8 +10,22 @@ description: Use sac (SeaArt CLI) to generate images and chat with LLMs via the 
 ### Installation
 
 ```bash
-npm install -g sac-cli
-sac --version
+npm install -g git+https://gitlab.internal.ops.haiyiai.tech/seaart-infra/seaart_cli.git
+```
+
+### Keeping Up to Date
+
+Run `sac --version` — if a newer tag exists on GitLab, the CLI will print an update notice to stderr:
+
+```
+  Update available: 0.1.0 → 0.2.0
+  Run: npm install -g git+https://...
+```
+
+When you see this, re-install before proceeding. Always use the latest version to avoid missing commands or changed behavior.
+
+```bash
+sac --version   # prints version and checks for updates
 ```
 
 ### Authentication

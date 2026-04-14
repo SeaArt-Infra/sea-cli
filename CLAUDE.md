@@ -254,3 +254,53 @@ HTTPS_PROXY=http://127.0.0.1:9990 HTTP_PROXY=http://127.0.0.1:9990 sac <command>
 4. 如果有新端点：先加到 `src/client/endpoints.ts`，不要在命令文件里硬编码 URL
 5. 错误一律用 `CLIError`，不要 `throw new Error()`
 6. 构建验证：`npm run build`，然后用代理做端到端测试
+
+---
+
+## 版本管理
+
+版本号遵循 **Semantic Versioning**：`MAJOR.MINOR.PATCH`
+
+| 变更类型 | 版本号 | 示例 |
+|---|---|---|
+| 新增命令/flag（完全向后兼容） | MINOR 递增 | `0.1.0` → `0.2.0` |
+| Bug 修复、文档、内部重构 | PATCH 递增 | `0.1.0` → `0.1.1` |
+| 破坏性变更（删除命令/flag、修改输出结构） | MAJOR 递增 | `0.1.0` → `1.0.0` |
+
+**发布流程：**
+1. 修改 `package.json` 中的 `version` 字段
+2. 构建：`npm run build`
+3. 打 git tag：`git tag v0.2.0 && git push origin v0.2.0`
+
+`sac --version` 会自动检查 GitLab 最新 tag，有新版本时提示用户更新。检查逻辑在 `src/updater.ts`，超时 3s 静默跳过，不影响正常使用。
+
+---
+
+## 前向兼容性要求（强制）
+
+**任何新特性开发都必须保持前向兼容性。** Agent 依赖 `sac` 的输出格式和 flag 接口运行，破坏性变更会导致 Agent 静默出错。
+
+### 绝对禁止（需要 MAJOR 版本才能做）
+
+- **删除**已有命令、子命令、flag
+- **重命名**已有命令、子命令、flag
+- **修改** `--output json` 模式下已有字段的 key 名称
+- **修改**已有字段的数据类型（如 string → number）
+- **修改** exit code 的含义
+
+### 允许的变更（MINOR/PATCH）
+
+- 新增命令或子命令
+- 新增可选 flag（已有命令行为不变）
+- 在 JSON 输出中**新增**字段（不修改、不删除已有字段）
+- 修复 bug（前提是不改变正常路径的输出格式）
+- 优化错误消息文本（exit code 不变）
+
+### 实操检查清单
+
+改动前问自己：
+- [ ] 这个改动会让现有的 `--output json` 解析脚本报错吗？
+- [ ] Agent 用 `$?` 检查 exit code 的逻辑会受影响吗？
+- [ ] 任何已有的 flag 或命令路径被删除或重命名了吗？
+
+如果任意一项为 **是**，必须升 MAJOR 版本，并在 commit message 里注明 `BREAKING CHANGE:`。
