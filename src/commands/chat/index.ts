@@ -6,8 +6,9 @@ import { chatEndpoint } from '../../client/endpoints';
 import { parseSSE } from '../../client/stream';
 import { formatOutput, detectOutputFormat } from '../../output/formatter';
 import { isInteractive } from '../../utils/env';
-import { promptText, failIfMissing } from '../../utils/prompt';
+import { failIfMissing } from '../../utils/prompt';
 import { readFileSync } from 'fs';
+import { createInterface } from 'readline';
 import type { Config } from '../../config/schema';
 import type { GlobalFlags } from '../../types/flags';
 
@@ -28,13 +29,72 @@ interface ChatResponse {
 
 export const DEFAULT_CHAT_MODEL = 'deepseek-v3-0324';
 
+async function sendMessage(
+  config: Config,
+  flags: GlobalFlags,
+  history: ChatMessage[],
+  model: string,
+  shouldStream: boolean,
+  format: ReturnType<typeof detectOutputFormat>,
+): Promise<string> {
+  const url = chatEndpoint(config);
+  const body: Record<string, unknown> = {
+    model,
+    messages: history,
+    stream: shouldStream,
+  };
+  if (flags.maxTokens) body.max_tokens = flags.maxTokens as number;
+  if (flags.temperature !== undefined) body.temperature = flags.temperature as number;
+
+  if (shouldStream) {
+    const res = await request(config, { url, method: 'POST', body });
+    let fullText = '';
+    for await (const event of parseSSE(res)) {
+      if (event.data === '[DONE]') break;
+      try {
+        const parsed = JSON.parse(event.data) as ChatResponse;
+        const delta = parsed.choices?.[0]?.delta?.content ?? '';
+        if (delta) {
+          fullText += delta;
+          process.stdout.write(delta);
+        }
+      } catch { /* skip unparseable */ }
+    }
+    process.stdout.write('\n');
+    if (format === 'json') {
+      console.log(formatOutput({ content: fullText }, format));
+    }
+    return fullText;
+  } else {
+    const response = await requestJson<ChatResponse>(config, { url, method: 'POST', body });
+    const text = response.choices?.[0]?.message?.content ?? '';
+    if (config.quiet || format === 'text') {
+      console.log(text);
+    } else {
+      console.log(formatOutput(response, format));
+    }
+    return text;
+  }
+}
+
+function readLine(prompt: string): Promise<string | null> {
+  return new Promise(resolve => {
+    const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+    rl.question(prompt, answer => {
+      rl.close();
+      resolve(answer);
+    });
+    rl.on('close', () => resolve(null));
+  });
+}
+
 export default defineCommand({
   name: 'chat',
   description: 'Chat with an LLM via the SeaArt model gateway',
-  usage: 'sac chat --message <text> [flags]',
+  usage: 'sac chat [--message <text>] [flags]',
   options: [
-    { flag: '--model <model>',        description: 'Model ID (e.g. deepseek-v3-0324)', required: true },
-    { flag: '--message <text>',       description: 'Message text (repeatable, prefix role: to set role)', type: 'array' },
+    { flag: '--model <model>',        description: 'Model ID (e.g. deepseek-v3-0324)' },
+    { flag: '--message <text>',       description: 'Single-turn message (repeatable). Omit for interactive REPL.', type: 'array' },
     { flag: '--messages-file <path>', description: 'JSON file with messages array (- for stdin)' },
     { flag: '--system <text>',        description: 'System prompt' },
     { flag: '--max-tokens <n>',       description: 'Max tokens to generate', type: 'number' },
@@ -42,13 +102,13 @@ export default defineCommand({
     { flag: '--stream',               description: 'Stream response tokens', type: 'boolean' },
   ],
   examples: [
-    'sac chat --model deepseek-v3-0324 --message "Hello"',
-    'sac chat --model deepseek-v3-0324 --message "user:Hi" --message "assistant:Hello!" --message "How are you?"',
-    'sac chat --model deepseek-v3-0324 --system "You are a helpful assistant." --message "Explain recursion"',
-    'sac chat --model deepseek-v3-0324 --message "hi" --stream',
+    'sac chat                                          # interactive REPL',
+    'sac chat --message "Hello"                        # single-turn',
+    'sac chat --message "user:Hi" --message "assistant:Hello!" --message "How are you?"',
+    'sac chat --system "You are a helpful assistant." --message "Explain recursion"',
   ],
   async run(config: Config, flags: GlobalFlags) {
-    const messages: ChatMessage[] = [];
+    const history: ChatMessage[] = [];
     let system: string | undefined = flags.system as string | undefined;
 
     // Load from file
@@ -70,7 +130,7 @@ export default defineCommand({
       for (const m of parsed) {
         if (!m.role || typeof m.content !== 'string') continue;
         if (m.role === 'system') system = m.content;
-        else messages.push(m as ChatMessage);
+        else history.push(m as ChatMessage);
       }
     }
 
@@ -83,76 +143,72 @@ export default defineCommand({
         if (validRoles.has(maybeRole)) {
           const content = m.slice(colonIdx + 1);
           if (maybeRole === 'system') system = content;
-          else messages.push({ role: maybeRole as 'user' | 'assistant', content });
+          else history.push({ role: maybeRole as 'user' | 'assistant', content });
         } else {
-          messages.push({ role: 'user', content: m });
+          history.push({ role: 'user', content: m });
         }
       }
     }
 
-    if (messages.length === 0) {
-      if (isInteractive({ nonInteractive: config.nonInteractive })) {
-        const hint = await promptText({ message: 'Enter your message:' });
-        if (!hint) { process.stderr.write('Cancelled.\n'); process.exit(1); }
-        messages.push({ role: 'user', content: hint });
-      } else {
-        failIfMissing('message', 'sac chat --model <model> --message <text>');
-      }
-    }
-
     const model = (flags.model as string) || config.defaultChatModel || DEFAULT_CHAT_MODEL;
-
     const shouldStream = flags.stream === true || (flags.stream === undefined && process.stdout.isTTY);
     const format = detectOutputFormat(config.output);
 
-    const allMessages: ChatMessage[] = [];
-    if (system) allMessages.push({ role: 'system', content: system });
-    allMessages.push(...messages);
+    // --- Single-turn mode (--message supplied or non-interactive) ---
+    if (history.length > 0 || !isInteractive({ nonInteractive: config.nonInteractive })) {
+      if (history.length === 0) {
+        failIfMissing('message', 'sac chat --message <text>');
+      }
+      const allMessages: ChatMessage[] = [];
+      if (system) allMessages.push({ role: 'system', content: system });
+      allMessages.push(...history);
 
-    const body: Record<string, unknown> = {
-      model,
-      messages: allMessages,
-      stream: shouldStream,
-    };
-    if (flags.maxTokens) body.max_tokens = flags.maxTokens as number;
-    if (flags.temperature !== undefined) body.temperature = flags.temperature as number;
-
-    if (config.dryRun) {
-      console.log(formatOutput({ request: body }, format));
+      if (config.dryRun) {
+        const body = { model, messages: allMessages, stream: shouldStream };
+        console.log(formatOutput({ request: body }, format));
+        return;
+      }
+      await sendMessage(config, flags, allMessages, model, shouldStream, format);
       return;
     }
 
-    const url = chatEndpoint(config);
+    // --- Interactive REPL mode ---
+    const modelLabel = config.noColor ? model : `\x1b[2m${model}\x1b[0m`;
+    process.stderr.write(`Chat session started (${modelLabel}). Type "exit" or press Ctrl+C to quit.\n\n`);
 
-    if (shouldStream) {
-      const res = await request(config, { url, method: 'POST', body });
+    if (config.dryRun) {
+      process.stderr.write('[dry-run] REPL mode — no API calls will be made.\n');
+      return;
+    }
 
-      let fullText = '';
-      for await (const event of parseSSE(res)) {
-        if (event.data === '[DONE]') break;
-        try {
-          const parsed = JSON.parse(event.data) as ChatResponse;
-          const delta = parsed.choices?.[0]?.delta?.content ?? '';
-          if (delta) {
-            fullText += delta;
-            process.stdout.write(delta);
-          }
-        } catch { /* skip unparseable */ }
+    const sessionHistory: ChatMessage[] = [];
+    if (system) sessionHistory.push({ role: 'system', content: system });
+
+    while (true) {
+      const userInput = await readLine('You: ');
+
+      // null = EOF (Ctrl+D), empty = blank line
+      if (userInput === null || userInput.trim() === '' || userInput.trim() === 'exit' || userInput.trim() === 'quit') {
+        process.stderr.write('\nBye.\n');
+        break;
       }
-      process.stdout.write('\n');
 
-      if (format === 'json') {
-        console.log(formatOutput({ content: fullText }, format));
-      }
-    } else {
-      const response = await requestJson<ChatResponse>(config, { url, method: 'POST', body });
-      const text = response.choices?.[0]?.message?.content ?? '';
+      sessionHistory.push({ role: 'user', content: userInput.trim() });
 
-      if (config.quiet || format === 'text') {
-        console.log(text);
-      } else {
-        console.log(formatOutput(response, format));
+      if (!config.quiet) process.stderr.write('\n');
+
+      let reply: string;
+      try {
+        reply = await sendMessage(config, flags, sessionHistory, model, shouldStream, format);
+      } catch (err) {
+        // Print error but keep session alive so user can retry
+        process.stderr.write(`Error: ${(err as Error).message}\n`);
+        sessionHistory.pop(); // remove the failed user message
+        continue;
       }
+
+      sessionHistory.push({ role: 'assistant', content: reply });
+      if (!config.quiet) process.stderr.write('\n');
     }
   },
 });
