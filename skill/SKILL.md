@@ -233,7 +233,22 @@ sac generate task <task-id> --output json
 
 ### chat
 
-Chat with an LLM. Supports streaming and non-streaming.
+Chat with an LLM. Supports single-turn (scripting) and multi-turn interactive REPL (human use).
+
+#### Modes
+
+| Mode | Trigger | Use case |
+|---|---|---|
+| **Single-turn** | `--message` flag provided | Agent / scripting / pipeline |
+| **Interactive REPL** | No `--message`, running in TTY | Human terminal session |
+| **Non-interactive error** | No `--message`, no TTY | Fails with exit code 2 — prevents silent hangs |
+
+> **⚠ Agent / automation warning:** Never run `sac chat` without `--message` and `--non-interactive` from an agent or script. Without these flags, a TTY session will block waiting for keyboard input and hang indefinitely. Always use:
+> ```bash
+> sac --non-interactive --quiet --output json chat --message "..."
+> ```
+
+#### Single-turn (agent/scripting)
 
 ```bash
 sac chat --message "Hello" --non-interactive --quiet --output json
@@ -295,7 +310,7 @@ sac chat --message "Summarize this: ..." --non-interactive --quiet --output json
 # With system prompt
 sac chat --system "You are a code reviewer." --message "Review this code: ..." --output json
 
-# Multi-turn conversation
+# Multi-turn conversation (single invocation)
 sac chat --message "user:What is 2+2?" --message "assistant:4" --message "user:Why?" --output json
 
 # From file
@@ -304,6 +319,28 @@ sac chat --messages-file conversation.json --output json
 # Streaming to terminal
 sac chat --message "Write a poem" --stream
 ```
+
+#### Interactive REPL (human terminal only)
+
+Run `sac chat` with no `--message` flag in a TTY to enter a persistent multi-turn session. The full conversation history is maintained across turns.
+
+```
+$ sac chat
+Chat session started (deepseek-v3-0324). Type "exit" or press Ctrl+C to quit.
+
+You: Hello
+Hi there! How can I help you today?
+
+You: What did I just say?
+You said "Hello".
+
+You: exit
+Bye.
+```
+
+- Type `exit` or `quit`, press Enter on an empty line, or press Ctrl+C / Ctrl+D to end the session.
+- If an API error occurs mid-session, the failed turn is removed from history and the session continues.
+- `--system` sets a system prompt for the whole session.
 
 ---
 

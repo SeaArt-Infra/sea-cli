@@ -99,7 +99,8 @@ sac generate task <task-id> --output json
 ### chat
 
 ```bash
-sac chat --message "Hello"                          # Chat (default model: deepseek-v3-0324)
+sac chat                                            # Interactive REPL (human use, TTY only)
+sac chat --message "Hello"                          # Single-turn (default model: deepseek-v3-0324)
 sac chat --model gemini-2.5-pro --message "Hello"   # Specific model
 sac chat --message "user:Hi" --message "assistant:Hello" --message "How are you?"
 sac chat --system "You are a helpful assistant" --message "Explain recursion"
@@ -109,6 +110,8 @@ sac chat models                                     # List available models
 sac chat models --filter claude                     # Filter by substring
 sac chat set-model --model deepseek-v3-0324         # Set default model
 ```
+
+> **Note for agents/automation:** Always pass `--message` and `--non-interactive`. Running `sac chat` without `--message` in a non-TTY context exits with an error. Running it in a TTY without `--message` starts an interactive REPL that blocks on keyboard input — not suitable for automation.
 
 ### config
 
