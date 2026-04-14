@@ -121,12 +121,21 @@ Version format: `MAJOR.MINOR.PATCH` (Semantic Versioning)
 | Bug fix, docs, refactor | PATCH |
 | Remove/rename command, flag, or JSON output field | MAJOR |
 
-**Release steps:**
-1. Update `version` in `package.json`
-2. `npm run build`
-3. `git tag v0.x.x && git push origin v0.x.x`
+**The tag and `package.json` version MUST match.** The version string inside `dist/sac.mjs` is injected at build time from `package.json`. If they diverge, users will see the wrong version after updating.
 
-The `sac --version` command auto-checks GitLab for the latest tag (`src/updater.ts`). The check times out after 3s and fails silently — it never blocks the command.
+**Release steps (in order):**
+
+```bash
+# 1. Edit package.json version field
+# 2. Rebuild to inject new version into bundle
+npm run build
+# 3. Commit both files together
+git add package.json dist/sac.mjs && git commit -m "chore: bump version to X.Y.Z"
+# 4. Push commit, then tag
+git push && git tag vX.Y.Z && git push origin vX.Y.Z
+```
+
+Never tag before building. Never tag without updating `package.json`.
 
 ## Backward Compatibility (Mandatory)
 

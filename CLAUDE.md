@@ -267,12 +267,37 @@ HTTPS_PROXY=http://127.0.0.1:9990 HTTP_PROXY=http://127.0.0.1:9990 sac <command>
 | Bug 修复、文档、内部重构 | PATCH 递增 | `0.1.0` → `0.1.1` |
 | 破坏性变更（删除命令/flag、修改输出结构） | MAJOR 递增 | `0.1.0` → `1.0.0` |
 
-**发布流程：**
-1. 修改 `package.json` 中的 `version` 字段
-2. 构建：`npm run build`
-3. 打 git tag：`git tag v0.2.0 && git push origin v0.2.0`
+`sac --version` 会自动检查 GitLab 最新 tag，有新版本时提示用户运行 `sac update`。`sac update` 会 clone 对应 tag 后重新安装。检查逻辑在 `src/updater.ts`，超时 3s 静默跳过，不影响正常使用。
 
-`sac --version` 会自动检查 GitLab 最新 tag，有新版本时提示用户更新。检查逻辑在 `src/updater.ts`，超时 3s 静默跳过，不影响正常使用。
+---
+
+## 发布流程（必须严格按顺序执行）
+
+> **tag 和 `package.json` 版本号必须一致。** `dist/sac.mjs` 里的版本号在构建时由 `package.json` 注入，tag 只是触发更新检测的信号，用户更新后看到的版本取决于 bundle 里注入的值。两者不一致会导致 `sac --version` 显示旧版本但 tag 已经是新版。
+
+```bash
+# 1. 修改 package.json 里的 version 字段（如 0.3.1 → 0.4.0）
+vim package.json
+
+# 2. 重新构建，将新版本号注入 dist/sac.mjs
+npm run build
+
+# 3. 提交 package.json + dist/sac.mjs（两个文件必须一起提交）
+git add package.json dist/sac.mjs
+git commit -m "chore: bump version to 0.4.0"
+
+# 4. 推送 commit
+git push
+
+# 5. 打 tag（与 package.json version 完全一致，加 v 前缀）
+git tag v0.4.0
+git push origin v0.4.0
+```
+
+**绝对不能这样做：**
+- 先打 tag 再改版本号（tag 指向的 commit 里版本号还是旧的）
+- 只改 `package.json` 不重新构建（bundle 里版本号不会更新）
+- tag 名和 `package.json` version 不一致（如 tag `v0.4.0` 但 version 是 `0.3.1`）
 
 ---
 
