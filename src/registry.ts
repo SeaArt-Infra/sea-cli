@@ -10,6 +10,7 @@ import generateTask  from './commands/generate/task';
 import chat          from './commands/chat/index';
 import chatModels    from './commands/chat/models';
 import chatSetModel  from './commands/chat/set-model';
+import update        from './commands/update/index';
 import configShow    from './commands/config/show';
 import configSet     from './commands/config/set';
 import { IMAGE_MODELS } from './commands/generate/image';
@@ -167,6 +168,7 @@ ${b('Commands:')}
   ${a('chat')}                ${d('Chat with an LLM model')}
   ${a('chat models')}         ${d('List available LLM models')}
   ${a('chat set-model')}      ${d('Set the default chat model')}
+  ${a('update')}              ${d('Update sac to the latest version')}
   ${a('config show')}         ${d('Display current configuration')}
   ${a('config set')}          ${d('Set a configuration value')}
 
@@ -248,6 +250,7 @@ export const registry = new CommandRegistry({
   'chat':           chat,
   'chat models':    chatModels,
   'chat set-model': chatSetModel,
+  'update':         update,
   'config show':    configShow,
   'config set':     configSet,
 });

@@ -2,7 +2,8 @@ import { execSync } from 'child_process';
 
 const GITLAB_API = 'https://gitlab.internal.ops.haiyiai.tech/api/v4';
 const PROJECT_PATH = 'seaart-infra%2Fseaart_cli';
-const INSTALL_CMD = 'npm install -g git+https://gitlab.internal.ops.haiyiai.tech/seaart-infra/seaart_cli.git';
+const REPO_URL = 'git+https://gitlab.internal.ops.haiyiai.tech/seaart-infra/seaart_cli.git';
+const INSTALL_CMD = `npm install -g ${REPO_URL}`;
 
 interface GitLabTag {
   name: string;
@@ -13,7 +14,7 @@ function parseVersion(v: string): number[] {
   return v.replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
 }
 
-function isNewer(latest: string, current: string): boolean {
+export function isNewer(latest: string, current: string): boolean {
   const a = parseVersion(latest);
   const b = parseVersion(current);
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
@@ -24,34 +25,61 @@ function isNewer(latest: string, current: string): boolean {
   return false;
 }
 
-export async function checkForUpdate(currentVersion: string): Promise<void> {
+async function fetchLatestTag(timeoutMs = 3000): Promise<string | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3000);
-
-    let res: Response;
-    try {
-      res = await fetch(
-        `${GITLAB_API}/projects/${PROJECT_PATH}/repository/tags?order_by=version&sort=desc&per_page=1`,
-        { signal: controller.signal },
-      );
-    } finally {
-      clearTimeout(timer);
-    }
-
-    if (!res.ok) return;
-
+    const res = await fetch(
+      `${GITLAB_API}/projects/${PROJECT_PATH}/repository/tags?order_by=version&sort=desc&per_page=1`,
+      { signal: controller.signal },
+    );
+    if (!res.ok) return null;
     const tags = (await res.json()) as GitLabTag[];
-    if (!tags.length) return;
-
-    const latest = tags[0]!.name;
-    if (isNewer(latest, currentVersion)) {
-      process.stderr.write(
-        `\n  Update available: ${currentVersion} → ${latest}\n` +
-        `  Run: ${INSTALL_CMD}\n\n`,
-      );
-    }
+    return tags[0]?.name ?? null;
   } catch {
-    // network unavailable or timeout — silently skip
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function checkForUpdate(currentVersion: string): Promise<void> {
+  const latest = await fetchLatestTag();
+  if (latest && isNewer(latest, currentVersion)) {
+    process.stderr.write(
+      `\n  Update available: ${currentVersion} → ${latest}\n` +
+      `  Run: sac update\n\n`,
+    );
+  }
+}
+
+export async function selfUpdate(currentVersion: string, opts: { quiet: boolean; force: boolean }): Promise<void> {
+  const latest = await fetchLatestTag(10000);
+
+  if (!latest) {
+    throw new Error('Could not reach GitLab to check for updates. Check your network or proxy settings.');
+  }
+
+  if (!opts.force && !isNewer(latest, currentVersion)) {
+    if (!opts.quiet) {
+      process.stdout.write(`Already up to date. (${currentVersion})\n`);
+    }
+    return;
+  }
+
+  const target = latest;
+
+  if (!opts.quiet) {
+    process.stderr.write(`Updating sac: ${currentVersion} → ${target}\n`);
+  }
+
+  try {
+    execSync(INSTALL_CMD, { stdio: opts.quiet ? 'ignore' : 'inherit' });
+  } catch {
+    throw new Error(`Update failed. Try running manually:\n  ${INSTALL_CMD}`);
+  }
+
+  if (!opts.quiet) {
+    process.stderr.write(`Done. sac updated to ${target}\n`);
   }
 }

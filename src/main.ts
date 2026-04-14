@@ -26,6 +26,7 @@ const NO_AUTH_SETUP = [
   ['auth', 'status'],
   ['config', 'show'],
   ['config', 'set'],
+  ['update'],
 ];
 
 async function main() {
