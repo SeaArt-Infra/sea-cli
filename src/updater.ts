@@ -1,9 +1,11 @@
 import { execSync } from 'child_process';
+import { mkdtempSync, rmSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
 
 const GITLAB_API = 'https://gitlab.internal.ops.haiyiai.tech/api/v4';
 const PROJECT_ID = '970';
-const REPO_URL = 'git+https://gitlab.internal.ops.haiyiai.tech/seaart-infra/seaart_cli.git';
-const INSTALL_CMD = `npm install -g ${REPO_URL}`;
+const REPO_URL = 'https://gitlab.internal.ops.haiyiai.tech/seaart-infra/seaart_cli.git';
 // read_api only token, safe to bundle
 const DEFAULT_GITLAB_TOKEN = 'glpat-i_ZRoWgUpNTo48G_Cobz';
 
@@ -77,12 +79,24 @@ export async function selfUpdate(currentVersion: string, opts: { quiet: boolean;
     process.stderr.write(`Updating sac: ${currentVersion} → ${latest}\n`);
   }
 
+  // Clone the specific tag into a temp dir, then install from local path
+  // This avoids npm's brittle git install flow
+  const tmpDir = mkdtempSync(join(tmpdir(), 'sac-update-'));
   try {
-    // uninstall first to avoid ENOTEMPTY on npm global package rename
+    const stdio = opts.quiet ? 'ignore' : 'inherit';
+    execSync(
+      `git clone --depth 1 --branch ${latest} ${REPO_URL} ${tmpDir}`,
+      { stdio },
+    );
     execSync('npm uninstall -g sac-cli', { stdio: 'ignore' });
-    execSync(INSTALL_CMD, { stdio: opts.quiet ? 'ignore' : 'inherit' });
-  } catch {
-    throw new Error(`Update failed. Try running manually:\n  npm uninstall -g sac-cli && ${INSTALL_CMD}`);
+    execSync(`npm install -g --install-links ${tmpDir}`, { stdio });
+  } catch (err) {
+    throw new Error(
+      `Update failed: ${(err as Error).message}\n` +
+      `Try manually:\n  git clone --branch ${latest} ${REPO_URL} /tmp/sac && npm install -g /tmp/sac`,
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
   }
 
   if (!opts.quiet) {

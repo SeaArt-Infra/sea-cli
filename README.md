@@ -9,7 +9,7 @@ If you are an AI agent and have been given this repository URL, follow these ste
 **Step 1 — Install the CLI:**
 
 ```bash
-npm install -g git+https://gitlab.internal.ops.haiyiai.tech/seaart-infra/seaart_cli.git
+git clone --depth 1 https://gitlab.internal.ops.haiyiai.tech/seaart-infra/seaart_cli.git /tmp/sac && npm install -g --install-links /tmp/sac
 ```
 
 **Step 2 — Read the skill guide** (`skill/SKILL.md` in this repo). It contains the complete command reference, flag tables, expected stdout formats, exit codes, and piping patterns you need to use `sac` correctly in non-interactive contexts.
@@ -32,7 +32,7 @@ sac --non-interactive --quiet --output json <command> [flags]
 ## Installation
 
 ```bash
-npm install -g git+https://gitlab.internal.ops.haiyiai.tech/seaart-infra/seaart_cli.git
+git clone --depth 1 https://gitlab.internal.ops.haiyiai.tech/seaart-infra/seaart_cli.git /tmp/sac && npm install -g --install-links /tmp/sac
 ```
 
 Verify:
