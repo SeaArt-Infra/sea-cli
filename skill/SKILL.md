@@ -1,0 +1,431 @@
+---
+name: sac
+description: Use sac (SeaArt CLI) to generate images and chat with LLMs via the SeaArt AI platform. Use when the user wants to generate images (flux, sdxl, sd3.5, anima, etc.), chat with models (deepseek, claude, gemini, gpt, etc.), list available LLM models, or manage SeaArt API credentials and config.
+---
+
+# sac — SeaArt CLI Skill
+
+## Prerequisites
+
+### Installation
+
+```bash
+npm install -g sac-cli
+sac --version
+```
+
+### Authentication
+
+```bash
+sac auth login --api-key sa-xxxxxxxx
+# or
+export SAC_API_KEY=sa-xxxxxxxx
+```
+
+Verify:
+
+```bash
+sac auth status
+```
+
+---
+
+## Agent Flags
+
+Always pass these flags when running `sac` from an agent context:
+
+| Flag | Purpose |
+|---|---|
+| `--non-interactive` | Fail immediately on missing required args instead of prompting |
+| `--quiet` | Suppress spinners, progress bars, and info messages |
+| `--output json` | Machine-readable JSON output on stdout |
+| `--async` | Return task ID immediately without waiting for completion (image generation) |
+| `--dry-run` | Preview what would be sent without calling the API |
+
+**Recommended agent prefix:**
+
+```bash
+sac --non-interactive --quiet --output json <command> [flags]
+```
+
+---
+
+## Commands
+
+### auth login
+
+Save an API key to `~/.sac/config.json`.
+
+```bash
+sac auth login --api-key sa-xxxxxxxx
+```
+
+**Flags:**
+
+| Flag | Type | Description |
+|---|---|---|
+| `--api-key <token>` | string | Bearer token to store |
+
+**Stdout (success):**
+
+```
+Logged in. Key: sa-a...xxxx
+```
+
+---
+
+### auth status
+
+Check whether an API key is configured.
+
+```bash
+sac auth status --output json
+```
+
+**Stdout (authenticated):**
+
+```
+Authenticated
+  Key:    sa-a...xxxx
+  Source: config file
+```
+
+**Stdout (not authenticated):**
+
+```
+Not authenticated.
+```
+
+---
+
+### auth logout
+
+Remove the stored API key from config.
+
+```bash
+sac auth logout
+```
+
+---
+
+### generate image
+
+Generate images using SeaArt models. Creates a task, polls until complete, and returns image URLs.
+
+```bash
+sac generate image --prompt "a cat in space" --non-interactive --quiet --output json
+```
+
+**Flags:**
+
+| Flag | Type | Default | Description |
+|---|---|---|---|
+| `--prompt <text>` | string | required | Image description |
+| `--model <model>` | string | `sdxl` | Model to use (see models below) |
+| `--model-ver-no <ver>` | string | — | Model version ID (auto-filled for sdxl) |
+| `--n <count>` | number | 1 | Number of images |
+| `--width <px>` | number | — | Image width |
+| `--height <px>` | number | — | Image height |
+| `--steps <n>` | number | 20 | Inference steps |
+| `--seed <n>` | number | — | Random seed |
+| `--cfg-scale <n>` | number | — | Guidance scale |
+| `--negative-prompt <text>` | string | — | Negative prompt |
+| `--image-url <url>` | string | — | Input image for i2i |
+| `--action <n>` | number | 0 | 0=t2i, 1=i2i, 3=t2i+controlnet, 5=i2i+controlnet |
+| `--out-dir <dir>` | string | — | Download images to this directory |
+| `--out-prefix <prefix>` | string | `image` | Filename prefix for downloads |
+| `--async` | boolean | false | Return task ID without polling |
+
+**Supported models:**
+
+`flux`, `flux2`, `flux2_klein`, `sdxl`, `sd3.5`, `sd15`, `z_image`, `z_image_turbo`, `anima`, `chroma`, `kontext`
+
+**Stdout (with `--output json`, polling complete):**
+
+```json
+{
+  "task_id": "d7erdule878c738sr94g",
+  "urls": [
+    "https://image.cdn2.seaart.me/2026-04-14/d7erd.../xxxxx_high.webp"
+  ]
+}
+```
+
+**Stdout (with `--async`):**
+
+```json
+{
+  "task_id": "d7erdule878c738sr94g",
+  "status": "completed"
+}
+```
+
+**Stdout (with `--out-dir`):**
+
+```json
+{
+  "task_id": "d7erdule878c738sr94g",
+  "saved": ["./output/image_001.webp"]
+}
+```
+
+**Examples:**
+
+```bash
+# Basic generation
+sac generate image --prompt "a cat in space" --non-interactive --quiet --output json
+
+# Specific model and dimensions
+sac generate image --prompt "portrait" --model sdxl --width 1024 --height 1024 --output json
+
+# Download to disk
+sac generate image --prompt "artwork" --model flux --model-ver-no <ver> --out-dir ./output --quiet
+
+# Image-to-image
+sac generate image --prompt "make it anime" --image-url https://example.com/img.jpg --action 1 --output json
+
+# Async (fire and forget)
+sac generate image --prompt "a landscape" --async --output json
+```
+
+---
+
+### generate task
+
+Query the status of a generation task by ID.
+
+```bash
+sac generate task <task-id> --output json
+```
+
+**Stdout:**
+
+```json
+{
+  "id": "d7erdule878c738sr94g",
+  "status": "completed",
+  "progress": 1,
+  "output": [
+    {
+      "content": [
+        { "type": "image", "url": "https://image.cdn2.seaart.me/..." }
+      ]
+    }
+  ]
+}
+```
+
+---
+
+### chat
+
+Chat with an LLM. Supports streaming and non-streaming.
+
+```bash
+sac chat --message "Hello" --non-interactive --quiet --output json
+```
+
+**Flags:**
+
+| Flag | Type | Default | Description |
+|---|---|---|---|
+| `--model <model>` | string | `deepseek-v3-0324` | Model ID |
+| `--message <text>` | array | — | Message (repeatable; prefix `role:` to set role) |
+| `--messages-file <path>` | string | — | JSON file with messages array; `-` for stdin |
+| `--system <text>` | string | — | System prompt |
+| `--max-tokens <n>` | number | — | Max tokens to generate |
+| `--temperature <n>` | number | — | Sampling temperature |
+| `--stream` | boolean | auto | Force streaming output |
+
+**Message role syntax:**
+
+```bash
+--message "user:Hi"
+--message "assistant:Hello!"
+--message "How are you?"        # defaults to user role
+```
+
+**Messages file format (`messages.json`):**
+
+```json
+[
+  { "role": "system", "content": "You are a helpful assistant." },
+  { "role": "user", "content": "Hello" }
+]
+```
+
+**Stdout (non-streaming, `--output json`):**
+
+```json
+{
+  "id": "abc123",
+  "model": "deepseek-v3-0324",
+  "choices": [
+    {
+      "message": { "role": "assistant", "content": "Hello! How can I help?" },
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": { "prompt_tokens": 4, "completion_tokens": 9, "total_tokens": 13 }
+}
+```
+
+**Stdout (streaming, `--stream`):** tokens printed as they arrive, then `\n`.
+
+**Examples:**
+
+```bash
+# Simple chat
+sac chat --message "Summarize this: ..." --non-interactive --quiet --output json
+
+# With system prompt
+sac chat --system "You are a code reviewer." --message "Review this code: ..." --output json
+
+# Multi-turn conversation
+sac chat --message "user:What is 2+2?" --message "assistant:4" --message "user:Why?" --output json
+
+# From file
+sac chat --messages-file conversation.json --output json
+
+# Streaming to terminal
+sac chat --message "Write a poem" --stream
+```
+
+---
+
+### chat models
+
+List available LLM models.
+
+```bash
+sac chat models --output json
+sac chat models --filter claude --output json
+```
+
+**Flags:**
+
+| Flag | Type | Description |
+|---|---|---|
+| `--filter <text>` | string | Filter model IDs by substring |
+
+**Stdout (`--output json`):**
+
+```json
+{
+  "models": ["deepseek-v3-0324", "deepseek-r1", "claude-sonnet-4-6", "..."]
+}
+```
+
+**Stdout (text, TTY):**
+
+```
+142 model(s):
+deepseek-v3-0324
+deepseek-r1
+...
+```
+
+---
+
+### chat set-model
+
+Set the default chat model persistently.
+
+```bash
+sac chat set-model --model deepseek-v3-0324
+```
+
+**Flags:**
+
+| Flag | Type | Description |
+|---|---|---|
+| `--model <model>` | string | Model ID to set as default |
+
+---
+
+### config show
+
+Display current configuration.
+
+```bash
+sac config show --output json
+```
+
+**Stdout (`--output json`):**
+
+```json
+{
+  "multimodal_base_url": "https://openresty-gateway.api.seaart.ai/model",
+  "llm_base_url": "https://openresty-gateway.api.seaart.ai/llm",
+  "output": "json",
+  "timeout": 300,
+  "config_file": "/Users/you/.sac/config.json",
+  "api_key": "sa-a...xxxx",
+  "default_chat_model": "deepseek-v3-0324"
+}
+```
+
+---
+
+### config set
+
+Set a persistent configuration value.
+
+```bash
+sac config set --key <key> --value <value>
+```
+
+**Valid keys:**
+
+| Key | Description |
+|---|---|
+| `api_key` | Bearer token |
+| `output` | `text` or `json` |
+| `timeout` | Timeout in seconds |
+| `default_image_model` | Default image generation model |
+| `default_chat_model` | Default chat model |
+| `multimodal_base_url` | Override multimodal gateway URL |
+| `llm_base_url` | Override LLM gateway URL |
+
+---
+
+## Piping Patterns
+
+```bash
+# Extract image URL from JSON output
+sac generate image --prompt "a cat" --output json --quiet \
+  | node -e "const d=JSON.parse(require('fs').readFileSync('/dev/stdin','utf8')); console.log(d.urls[0])"
+
+# Get first model matching a filter
+sac chat models --filter deepseek --output json --quiet \
+  | node -e "const d=JSON.parse(require('fs').readFileSync('/dev/stdin','utf8')); console.log(d.models[0])"
+
+# Pipe stdin as messages
+echo '[{"role":"user","content":"hello"}]' | sac chat --messages-file - --output json
+```
+
+---
+
+## Exit Codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success |
+| 1 | General error |
+| 2 | Usage / missing required flag |
+| 3 | Authentication failed |
+| 4 | Quota exceeded |
+| 5 | Timeout |
+| 6 | Network error |
+| 10 | Content filtered |
+| 130 | Interrupted (Ctrl+C) |
+
+---
+
+## Configuration Precedence
+
+```
+--api-key flag  >  SAC_API_KEY env  >  ~/.sac/config.json  >  (error)
+--output flag   >  SAC_OUTPUT env   >  config file         >  auto-detect
+--timeout flag  >  SAC_TIMEOUT env  >  config file         >  300s
+```

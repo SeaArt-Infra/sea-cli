@@ -1,0 +1,128 @@
+# AGENTS.md — Developer & Agent Guidelines
+
+Guidelines for humans and AI agents contributing to this repository.
+
+## Project Overview
+
+| Field | Value |
+|---|---|
+| Name | `sac-cli` |
+| Binary | `sac` |
+| Runtime | Node.js ≥ 18 |
+| Language | TypeScript (strict) |
+| Build | esbuild (single-file bundle) |
+| Output | `dist/sac.mjs` |
+
+## Build & Run
+
+```bash
+npm install          # Install dependencies
+npm run build        # Build dist/sac.mjs
+npm run typecheck    # Type-check without emitting
+
+# Run directly from source (requires ts-node)
+npm run dev -- generate image --prompt "test"
+
+# Build and run
+npm run build && node dist/sac.mjs --help
+```
+
+Build output: `dist/sac.mjs` (~80KB, single file with shebang).
+
+## Project Structure
+
+```
+src/
+  main.ts              # Entry: argv parsing, auth check, command dispatch
+  command.ts           # Command interface, defineCommand(), GLOBAL_OPTIONS
+  registry.ts          # Command registry + help renderer (ASCII logo here)
+  args.ts              # Custom flag parser (no third-party arg library)
+  config/
+    schema.ts          # Config/ConfigFile interfaces, gateway URL constants
+    loader.ts          # loadConfig(): flag > env > file > defaults
+    paths.ts           # ~/.sac/ directory and config.json path
+  client/
+    http.ts            # request() / requestJson(), injects Bearer token
+    endpoints.ts       # All API endpoint URLs (add new endpoints here)
+    stream.ts          # SSE async generator for streaming responses
+  errors/
+    base.ts            # CLIError class (exitCode + hint)
+    codes.ts           # ExitCode enum
+    handler.ts         # Top-level error formatter + process.exit
+  output/
+    formatter.ts       # detectOutputFormat() + formatOutput()
+    json.ts / text.ts  # Format implementations
+    progress.ts        # createSpinner() (TTY-only)
+  polling/
+    poll.ts            # pollTask(): polls generation task with retry
+  files/
+    download.ts        # downloadFile(): streaming file download
+  utils/
+    env.ts             # isInteractive()
+    prompt.ts          # promptText(), promptConfirm(), failIfMissing()
+    token.ts           # maskToken() for log redaction
+  types/
+    flags.ts           # GlobalFlags interface
+  commands/
+    auth/              # login, status, logout
+    generate/          # image, task
+    chat/              # index (chat), models, set-model
+    config/            # show, set
+```
+
+## Adding a New Command
+
+1. Create `src/commands/<category>/<name>.ts`, export via `defineCommand()`
+2. Import and register in `src/registry.ts` (3 places: import, `new CommandRegistry({})`, help text)
+3. If auth is not required, add to `NO_AUTH_SETUP` in `src/main.ts`
+4. New API endpoints go in `src/client/endpoints.ts` — never hardcode URLs in command files
+
+## Code Style
+
+- **TypeScript strict mode** — no `any` unless absolutely necessary
+- **Files**: kebab-case (`set-model.ts`)
+- **Functions/variables**: camelCase
+- **Constants**: SCREAMING_SNAKE_CASE
+- **Types/interfaces**: PascalCase
+- **Errors**: always `throw new CLIError(message, ExitCode.X, hint?)` — never `throw new Error()`
+- **Interactive prompts**: use `promptText()` / `promptConfirm()` from `src/utils/prompt.ts` — do not import `@clack/prompts` directly
+- **Output**: stdout for data, stderr for status/progress/errors
+- **No speculative abstractions**: solve the problem at hand, not hypothetical future ones
+
+## Flag Parser Rules
+
+The custom parser in `src/args.ts`:
+- `--flag` (no `<value>`) → boolean (or set `type: 'boolean'` explicitly)
+- `--flag <value>` → string
+- `type: 'number'` → auto `Number(value)`
+- `type: 'array'` → collects multiple occurrences into array
+- Flag names auto-convert kebab→camelCase: `--my-flag` → `flags.myFlag`
+
+## Configuration Priority
+
+`flag > env var > ~/.sac/config.json > built-in default`
+
+Config file is written atomically (`.tmp` → rename). Permissions: 600.
+
+## Git Conventions
+
+- Branch: `main`
+- Commit style: `feat:`, `fix:`, `chore:`, `docs:`
+- Do not commit `node_modules/`, `dist/`, `*.tgz`
+
+## Common Tasks
+
+**Add a config key:**
+1. Add field to `ConfigFile` interface in `src/config/schema.ts`
+2. Add parsing in `parseConfigFile()`
+3. Add to `Config` interface if needed in runtime
+4. Add to `loadConfig()` in `src/config/loader.ts`
+5. Add to `VALID_KEYS` in `src/commands/config/set.ts`
+
+**Add a new image model:**
+1. Add to `IMAGE_MODELS` array in `src/commands/generate/image.ts`
+2. If you have the `model_ver_no`, add to `DEFAULT_MODEL_VER` map in the same file
+
+**Add a new API endpoint:**
+1. Add a function to `src/client/endpoints.ts`
+2. Use `config.multimodalBaseUrl` or `config.llmBaseUrl` as base
