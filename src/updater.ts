@@ -6,8 +6,6 @@ import { join } from 'path';
 const GITLAB_API = 'https://gitlab.internal.ops.haiyiai.tech/api/v4';
 const PROJECT_ID = '970';
 const REPO_URL = 'https://gitlab.internal.ops.haiyiai.tech/seaart-infra/seaart_cli.git';
-// read_api only token, safe to bundle
-const DEFAULT_GITLAB_TOKEN = 'glpat-i_ZRoWgUpNTo48G_Cobz';
 
 interface GitLabTag {
   name: string;
@@ -30,7 +28,8 @@ export function isNewer(latest: string, current: string): boolean {
 }
 
 async function fetchLatestTag(timeoutMs = 3000): Promise<string | null> {
-  const token = process.env.SAC_GITLAB_TOKEN ?? DEFAULT_GITLAB_TOKEN;
+  const token = process.env.SAC_GITLAB_TOKEN;
+  if (!token) return null;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -65,6 +64,13 @@ export async function selfUpdate(currentVersion: string, opts: { quiet: boolean;
   const latest = await fetchLatestTag(10000);
 
   if (!latest) {
+    const hasToken = !!process.env.SAC_GITLAB_TOKEN;
+    if (!hasToken) {
+      throw new Error(
+        'SAC_GITLAB_TOKEN is not set. Export your GitLab read_api token:\n' +
+        '  export SAC_GITLAB_TOKEN=glpat-xxxxxxxxxxxxxxxxxxxx',
+      );
+    }
     throw new Error('Could not reach GitLab to check for updates. Check your network or proxy settings.');
   }
 
