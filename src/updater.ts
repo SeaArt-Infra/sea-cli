@@ -1,9 +1,11 @@
 import { execSync } from 'child_process';
 
 const GITLAB_API = 'https://gitlab.internal.ops.haiyiai.tech/api/v4';
-const PROJECT_PATH = 'seaart-infra%2Fseaart_cli';
+const PROJECT_ID = '970';
 const REPO_URL = 'git+https://gitlab.internal.ops.haiyiai.tech/seaart-infra/seaart_cli.git';
 const INSTALL_CMD = `npm install -g ${REPO_URL}`;
+// read_api only token, safe to bundle
+const DEFAULT_GITLAB_TOKEN = 'glpat-i_ZRoWgUpNTo48G_Cobz';
 
 interface GitLabTag {
   name: string;
@@ -26,12 +28,16 @@ export function isNewer(latest: string, current: string): boolean {
 }
 
 async function fetchLatestTag(timeoutMs = 3000): Promise<string | null> {
+  const token = process.env.SAC_GITLAB_TOKEN ?? DEFAULT_GITLAB_TOKEN;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(
-      `${GITLAB_API}/projects/${PROJECT_PATH}/repository/tags?order_by=version&sort=desc&per_page=1`,
-      { signal: controller.signal },
+      `${GITLAB_API}/projects/${PROJECT_ID}/repository/tags?order_by=version&sort=desc&per_page=1`,
+      {
+        signal: controller.signal,
+        headers: { 'PRIVATE-TOKEN': token },
+      },
     );
     if (!res.ok) return null;
     const tags = (await res.json()) as GitLabTag[];
@@ -67,19 +73,19 @@ export async function selfUpdate(currentVersion: string, opts: { quiet: boolean;
     return;
   }
 
-  const target = latest;
-
   if (!opts.quiet) {
-    process.stderr.write(`Updating sac: ${currentVersion} → ${target}\n`);
+    process.stderr.write(`Updating sac: ${currentVersion} → ${latest}\n`);
   }
 
   try {
+    // uninstall first to avoid ENOTEMPTY on npm global package rename
+    execSync('npm uninstall -g sac-cli', { stdio: 'ignore' });
     execSync(INSTALL_CMD, { stdio: opts.quiet ? 'ignore' : 'inherit' });
   } catch {
-    throw new Error(`Update failed. Try running manually:\n  ${INSTALL_CMD}`);
+    throw new Error(`Update failed. Try running manually:\n  npm uninstall -g sac-cli && ${INSTALL_CMD}`);
   }
 
   if (!opts.quiet) {
-    process.stderr.write(`Done. sac updated to ${target}\n`);
+    process.stderr.write(`Done. sac updated to ${latest}\n`);
   }
 }
