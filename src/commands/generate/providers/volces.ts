@@ -83,6 +83,7 @@ function buildI2IParams(model: string, prompt: string, flags: GlobalFlags): Reco
 
 registerProvider({
   provider: 'volces',
+  category: 'image',
   models: VOLCES_MODELS,
   buildBody(model: string, prompt: string, flags: GlobalFlags): Record<string, unknown> {
     const params = I2I_SET.has(model)

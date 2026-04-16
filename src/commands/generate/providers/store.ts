@@ -1,8 +1,11 @@
 import type { GlobalFlags } from '../../../types/flags';
 
+export type ModelCategory = 'image' | 'video' | 'audio';
+
 export interface ProviderDef {
   provider: string;
   models: readonly string[];
+  category: ModelCategory;
   buildBody(model: string, prompt: string, flags: GlobalFlags): Record<string, unknown>;
 }
 
