@@ -6,6 +6,8 @@ import authLogin    from './commands/auth/login';
 import authStatus   from './commands/auth/status';
 import authLogout   from './commands/auth/logout';
 import generateImage from './commands/generate/image';
+import generateVideo from './commands/generate/video';
+import generateAudio from './commands/generate/audio';
 import generateTask  from './commands/generate/task';
 import chat          from './commands/chat/index';
 import chatModels    from './commands/chat/models';
@@ -13,7 +15,7 @@ import chatSetModel  from './commands/chat/set-model';
 import update        from './commands/update/index';
 import configShow    from './commands/config/show';
 import configSet     from './commands/config/set';
-import { allModels } from './commands/generate/image';
+import { modelsByCategory } from './commands/generate/image';
 
 export type { Command, OptionDef } from './command';
 
@@ -163,7 +165,9 @@ ${b('Commands:')}
   ${a('auth login')}          ${d('Save your API key')}
   ${a('auth status')}         ${d('Show authentication state')}
   ${a('auth logout')}         ${d('Remove stored API key')}
-  ${a('generate image')}      ${d('Generate images (flux, sdxl, sd3.5, anima, etc.)')}
+  ${a('generate image')}      ${d('Generate images (sdxl, z_image, volces, alibaba, nano, etc.)')}
+  ${a('generate video')}      ${d('Generate videos (vidu, kling, alibaba wanx, etc.)')}
+  ${a('generate audio')}      ${d('Generate audio / music (lyria, mureka, etc.)')}
   ${a('generate task')}       ${d('Query generation task status')}
   ${a('chat')}                ${d('Chat with an LLM model')}
   ${a('chat models')}         ${d('List available LLM models')}
@@ -173,7 +177,13 @@ ${b('Commands:')}
   ${a('config set')}          ${d('Set a configuration value')}
 
 ${b('Image Models:')}
-  ${d(allModels().join(', '))}
+  ${d(modelsByCategory('image').join(', '))}
+
+${b('Video Models:')}
+  ${d(modelsByCategory('video').join(', '))}
+
+${b('Audio Models:')}
+  ${d(modelsByCategory('audio').join(', '))}
 
 ${b('Global Flags:')}
   ${a('--api-key <token>')}       ${d('Bearer token (overrides config)')}
@@ -242,15 +252,17 @@ ${b('Getting Help:')}
 }
 
 export const registry = new CommandRegistry({
-  'auth login':     authLogin,
-  'auth status':    authStatus,
-  'auth logout':    authLogout,
-  'generate image': generateImage,
-  'generate task':  generateTask,
-  'chat':           chat,
-  'chat models':    chatModels,
-  'chat set-model': chatSetModel,
-  'update':         update,
-  'config show':    configShow,
-  'config set':     configSet,
+  'auth login':       authLogin,
+  'auth status':      authStatus,
+  'auth logout':      authLogout,
+  'generate image':   generateImage,
+  'generate video':   generateVideo,
+  'generate audio':   generateAudio,
+  'generate task':    generateTask,
+  'chat':             chat,
+  'chat models':      chatModels,
+  'chat set-model':   chatSetModel,
+  'update':           update,
+  'config show':      configShow,
+  'config set':       configSet,
 });

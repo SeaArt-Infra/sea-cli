@@ -14,7 +14,7 @@ import type { Config } from '../../config/schema';
 import type { GlobalFlags } from '../../types/flags';
 
 // Importing registry triggers provider registration side-effects
-import { getProvider, allModels, modelsByProvider } from './providers/registry';
+import { getProvider, allModels, modelsByProvider, modelsByCategory } from './providers/registry';
 
 interface GenerationCreateResponse {
   id: string;
@@ -25,29 +25,35 @@ interface GenerationCreateResponse {
 
 export default defineCommand({
   name: 'generate image',
-  description: 'Generate images via SeaArt, Volces, or other registered providers',
+  description: 'Generate images via SeaArt, Volces, Alibaba, or other registered providers',
   usage: 'sac generate image --prompt <text> [flags]',
   options: [
-    { flag: '--prompt <text>',          description: 'Image description (required)', required: true },
-    { flag: '--model <model>',          description: 'Model ID. Run with --list-models to see all options.' },
-    { flag: '--list-models',            description: 'List all available models grouped by provider', type: 'boolean' },
-    { flag: '--provider <name>',        description: 'Filter --list-models output by provider name' },
-    { flag: '--model-ver-no <ver>',     description: 'Model version number (SeaArt models only)' },
-    { flag: '--n <count>',              description: 'Number of images (default: 1)', type: 'number' },
-    { flag: '--width <px>',             description: 'Image width in pixels', type: 'number' },
-    { flag: '--height <px>',            description: 'Image height in pixels', type: 'number' },
-    { flag: '--size <size>',            description: 'Image size string, e.g. "2048x2048" or "2K" (Volces models)' },
-    { flag: '--steps <n>',              description: 'Inference steps (SeaArt models)', type: 'number' },
-    { flag: '--seed <n>',               description: 'Random seed', type: 'number' },
-    { flag: '--cfg-scale <n>',          description: 'CFG / guidance scale (SeaArt models)', type: 'number' },
-    { flag: '--denoise <n>',            description: 'Denoise strength [0,1] (z_image / z_image_turbo, default: 0.7)', type: 'number' },
-    { flag: '--negative-prompt <text>', description: 'Negative prompt (SeaArt models)' },
-    { flag: '--image-url <url>',        description: 'Input image URL (i2i / edit models)' },
-    { flag: '--scale <n>',              description: 'Edit strength [0,1] (Volces edit models)', type: 'number' },
-    { flag: '--action <n>',             description: 'Action type (SeaArt): 0=t2i 1=i2i 3=t2i+cn 5=i2i+cn', type: 'number' },
-    { flag: '--out-dir <dir>',          description: 'Download generated images to this directory' },
-    { flag: '--out-prefix <prefix>',    description: 'Filename prefix for downloads (default: image)' },
-    { flag: '--async',                  description: 'Return task ID immediately without polling', type: 'boolean' },
+    { flag: '--prompt <text>',             description: 'Image description (required)', required: true },
+    { flag: '--model <model>',             description: 'Model ID. Run with --list-models to see all options.' },
+    { flag: '--list-models',               description: 'List all available image models grouped by provider', type: 'boolean' },
+    { flag: '--provider <name>',           description: 'Filter --list-models output by provider name' },
+    // SeaArt
+    { flag: '--model-ver-no <ver>',        description: 'Model version number (SeaArt models only)' },
+    { flag: '--steps <n>',                 description: 'Inference steps (SeaArt models)', type: 'number' },
+    { flag: '--cfg-scale <n>',             description: 'CFG / guidance scale (SeaArt models)', type: 'number' },
+    { flag: '--denoise <n>',               description: 'Denoise strength [0,1] (z_image / z_image_turbo, default: 0.7)', type: 'number' },
+    { flag: '--action <n>',                description: 'Action type (SeaArt): 0=t2i 1=i2i 3=t2i+cn 5=i2i+cn', type: 'number' },
+    // Common image
+    { flag: '--n <count>',                 description: 'Number of outputs (default: 1)', type: 'number' },
+    { flag: '--width <px>',                description: 'Output width in pixels', type: 'number' },
+    { flag: '--height <px>',               description: 'Output height in pixels', type: 'number' },
+    { flag: '--size <size>',               description: 'Size string, e.g. "2048x2048", "2K", "1920*1080"' },
+    { flag: '--aspect-ratio <ratio>',      description: 'Aspect ratio, e.g. "16:9", "9:16", "1:1"' },
+    { flag: '--resolution <res>',          description: 'Resolution preset, e.g. "720p", "1080p", "1K", "2K"' },
+    { flag: '--seed <n>',                  description: 'Random seed', type: 'number' },
+    { flag: '--negative-prompt <text>',    description: 'Negative prompt' },
+    { flag: '--image-url <url>',           description: 'Input image URL (i2i / reference)' },
+    { flag: '--image-urls <url>',          description: 'Multiple input image URLs (repeat flag)', type: 'array' },
+    { flag: '--scale <n>',                 description: 'Edit strength [0,1] (Volces edit models)', type: 'number' },
+    // Output
+    { flag: '--out-dir <dir>',             description: 'Download generated files to this directory' },
+    { flag: '--out-prefix <prefix>',       description: 'Filename prefix for downloads (default: image)' },
+    { flag: '--async',                     description: 'Return task ID immediately without polling', type: 'boolean' },
   ],
   examples: [
     'sac generate image --list-models',
@@ -57,14 +63,14 @@ export default defineCommand({
     'sac generate image --prompt "A cat in space" --model volces_seedream_5',
     'sac generate image --prompt "a cat" --model volces_jimeng_3_1 --width 1664 --height 936',
     'sac generate image --prompt "make it anime" --model volces_seededit_3_0 --image-url https://example.com/img.jpg',
-    'sac generate image --prompt "Artwork" --model flux --async',
+    'sac generate image --prompt "futuristic car" --model alibaba_wan27_image_pro --async',
   ],
   async run(config: Config, flags: GlobalFlags) {
     const format = detectOutputFormat(config.output);
 
     // --list-models
     if (flags.listModels) {
-      const byProvider = modelsByProvider();
+      const byProvider = modelsByProvider('image');
       const filterProvider = flags.provider as string | undefined;
       for (const [provider, models] of byProvider) {
         if (filterProvider && provider !== filterProvider) continue;
@@ -96,6 +102,13 @@ export default defineCommand({
     if (!providerDef) {
       throw new CLIError(
         `Unknown model "${model}". Run \`sac generate image --list-models\` to see all options.`,
+        ExitCode.USAGE,
+      );
+    }
+
+    if (providerDef.category !== 'image') {
+      throw new CLIError(
+        `Model "${model}" is a ${providerDef.category} model. Use \`sac generate ${providerDef.category}\` instead.`,
         ExitCode.USAGE,
       );
     }
@@ -170,4 +183,4 @@ export default defineCommand({
 });
 
 // Re-export for tests and other commands that need the model list
-export { allModels, modelsByProvider, getProvider };
+export { allModels, modelsByProvider, modelsByCategory, getProvider };

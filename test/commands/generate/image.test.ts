@@ -77,16 +77,16 @@ describe('generate image command', () => {
     const orig = console.log;
     console.log = (msg: string) => { logs.push(msg); };
     try {
-      await generateImageCommand.execute(config, makeFlags({ prompt: 'test', model: 'flux', dryRun: true }));
+      await generateImageCommand.execute(config, makeFlags({ prompt: 'test', model: 'z_image', dryRun: true }));
     } finally {
       console.log = orig;
     }
     const parsed = JSON.parse(logs.join(''));
-    assert.strictEqual(parsed.request.model, 'flux');
+    assert.strictEqual(parsed.request.model, 'z_image');
   });
 
   it('dry-run uses config.defaultImageModel when no --model flag', async () => {
-    const config = makeConfig({ dryRun: true, defaultImageModel: 'sd15' });
+    const config = makeConfig({ dryRun: true, defaultImageModel: 'z_image' });
     const logs: string[] = [];
     const orig = console.log;
     console.log = (msg: string) => { logs.push(msg); };
@@ -96,7 +96,7 @@ describe('generate image command', () => {
       console.log = orig;
     }
     const parsed = JSON.parse(logs.join(''));
-    assert.strictEqual(parsed.request.model, 'sd15');
+    assert.strictEqual(parsed.request.model, 'z_image');
   });
 
   it('dry-run includes model_ver_no for sdxl', async () => {
@@ -121,7 +121,7 @@ describe('generate image command', () => {
     try {
       await generateImageCommand.execute(
         config,
-        makeFlags({ prompt: 'test', model: 'flux', modelVerNo: 'custom-ver-123', dryRun: true }),
+        makeFlags({ prompt: 'test', model: 'sdxl', modelVerNo: 'custom-ver-123', dryRun: true }),
       );
     } finally {
       console.log = orig;

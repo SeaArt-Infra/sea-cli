@@ -79,21 +79,61 @@ sac auth logout                    # Remove stored API key
 ### generate image
 
 ```bash
-sac generate image --prompt "text"              # Generate with default model (sdxl)
-sac generate image --prompt "text" --model flux # Use a specific model
-sac generate image --prompt "text" --n 2        # Generate 2 images
+sac generate image --prompt "text"                      # Generate with default model (sdxl)
+sac generate image --prompt "text" --model z_image --image-url https://example.com/img.webp
+sac generate image --prompt "text" --n 2               # Generate 2 images
 sac generate image --prompt "text" --width 1024 --height 1024
 sac generate image --prompt "text" --out-dir ./output  # Download to disk
-sac generate image --prompt "text" --async      # Return task ID immediately
+sac generate image --prompt "text" --async             # Return task ID immediately
+sac generate image --list-models                       # List all available models
+sac generate image --list-models --provider volces     # Filter by provider
 ```
 
-Supported models: `flux`, `flux2`, `flux2_klein`, `sdxl`, `sd3.5`, `sd15`, `z_image`, `z_image_turbo`, `anima`, `chroma`, `kontext`
+**SeaArt models** (`--model <id>`): `sdxl` (default), `z_image`, `z_image_turbo`
+
+**Volces models**: `volces_seedream_5`, `volces_seedream_4_5`, `volces_jimeng_3_1`, `volces_jimeng_3_0`, `volces_seededit_3_0`, `volces_jimeng_i2i_3_0`
+
+**Alibaba models**: `alibaba_wan27_image_pro`
+
+**Nano models**: `nano_banana_2`
+
+### generate video
+
+```bash
+sac generate video --prompt "text" --model <id>
+sac generate video --prompt "text" --model vidu_q3_pro --async
+sac generate video --prompt "text" --model kling_v3 --aspect-ratio 16:9
+# Image-to-video (requires --image-url)
+sac generate video --prompt "car drives away" --model kling_v3_i2v --image-url https://example.com/img.webp
+# Reference video (requires --image-urls)
+sac generate video --prompt "cinematic shot" --model vidu_q3_reference --image-urls https://example.com/img.webp
+# Alibaba reference video (reference_urls must be publicly accessible from China)
+sac generate video --prompt "commercial" --model alibaba_wanx26_reference --reference-urls https://example.com/img.jpg
+```
+
+**Vidu models**: `vidu_q3_pro` (t2v), `vidu_q3_pro_i2v` (i2v, requires `--image-url`), `vidu_q3_reference` (reference, requires `--image-urls`)
+
+**Kling models**: `kling_v3` (t2v, supports `--aspect-ratio`), `kling_v3_i2v` (i2v, requires `--image-url`)
+
+**Alibaba Wanx models**: `alibaba_wanx26_t2v` (t2v), `alibaba_wanx26_i2v` (i2v, requires `--image-url`, supports `--resolution 720P/1080P`), `alibaba_wanx26_reference` (reference, requires `--reference-urls`)
+
+Key flags for video: `--duration <s>`, `--size <WxH>`, `--aspect-ratio <ratio>`, `--resolution <preset>`, `--seed <n>`, `--audio` (enable AI audio), `--audio-url <url>` (background music), `--shot-type <type>` (Wanx t2v only)
+
+### generate audio
+
+```bash
+sac generate audio --prompt "text" --model <id>
+sac generate audio --prompt "epic orchestral theme" --model lyria_3_pro_preview
+sac generate audio --prompt "pop anthem" --model mureka_song_generator --lyrics "verse1..."
+```
+
+**Models**: `lyria_3_pro_preview` (music generation from prompt), `mureka_song_generator` (song with lyrics, requires `--lyrics`)
 
 ### generate task
 
 ```bash
-sac generate task <task-id>        # Query task status
-sac generate task <task-id> --output json
+sac generate task <task-id>                  # Query task status
+sac generate task <task-id> --output json    # JSON output
 ```
 
 ### chat

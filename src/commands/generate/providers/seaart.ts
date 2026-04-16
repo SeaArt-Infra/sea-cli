@@ -2,25 +2,17 @@ import type { GlobalFlags } from '../../../types/flags';
 import { registerProvider } from './store';
 
 export const SEAART_MODELS = [
-  'flux',
-  'flux2',
-  'flux2_klein',
   'sdxl',
-  'sd3.5',
-  'sd15',
   'z_image',
   'z_image_turbo',
-  'anima',
-  'chroma',
-  'kontext',
 ] as const;
 
 const SDXL_VER = 'c9090ffbe5649de2f34cfe5b865d50fe';
 
 /** Default model_ver_no per model. Override with --model-ver-no. */
 export const DEFAULT_MODEL_VER: Partial<Record<string, string>> = {
-  sdxl:         SDXL_VER,
-  z_image:      SDXL_VER,
+  sdxl:          SDXL_VER,
+  z_image:       SDXL_VER,
   z_image_turbo: SDXL_VER,
 };
 
@@ -29,6 +21,7 @@ const DENOISE_MODELS = new Set(['z_image', 'z_image_turbo']);
 
 registerProvider({
   provider: 'seaart',
+  category: 'image',
   models: SEAART_MODELS,
   buildBody(model: string, prompt: string, flags: GlobalFlags): Record<string, unknown> {
     const action = (flags.action as number | undefined) ?? (flags.imageUrl ? 1 : 0);

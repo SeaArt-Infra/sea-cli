@@ -160,15 +160,17 @@ flag 名称规则：`--some-flag` → camelCase `someFlag`（`kebabToCamel` 转�
 
 ### 关键注意事项
 
-**`model_ver_no` 是必填字段**，API 文档未说明枚举值。缺少时报 400 `"no model_ver_no found in request"`。已知的版本 ID 在 `src/commands/generate/image.ts` 的 `DEFAULT_MODEL_VER` map 中维护：
+**`model_ver_no` 是必填字段**，API 文档未说明枚举值。缺少时报 400 `"no model_ver_no found in request"`。已知的版本 ID 在 `src/commands/generate/providers/seaart.ts` 的 `DEFAULT_MODEL_VER` map 中维护：
 
 ```typescript
-export const DEFAULT_MODEL_VER: Partial<Record<ImageModel, string>> = {
-  sdxl: 'c9090ffbe5649de2f34cfe5b865d50fe',
+export const DEFAULT_MODEL_VER: Partial<Record<string, string>> = {
+  sdxl:          'c9090ffbe5649de2f34cfe5b865d50fe',
+  z_image:       'c9090ffbe5649de2f34cfe5b865d50fe',
+  z_image_turbo: 'c9090ffbe5649de2f34cfe5b865d50fe',
 };
 ```
 
-其他模型（flux、anima 等）还没有拿到对应的 `model_ver_no`，用户可通过 `--model-ver-no` 手动指定。**每次验证一个新模型，都要把版本 ID 加入这个 map。**
+用户可通过 `--model-ver-no` 手动指定版本 ID。**每次验证一个新模型，都要把版本 ID 加入这个 map。**
 
 **`action` 字段含义：**
 - `0` = text-to-image
@@ -181,9 +183,100 @@ export const DEFAULT_MODEL_VER: Partial<Record<ImageModel, string>> = {
 **图片 URL 路径：** `response.output[].content[].url`
 
 ### 支持的模型
-`flux`, `flux2`, `flux2_klein`, `sdxl`, `sd3.5`, `sd15`, `z_image`, `z_image_turbo`, `anima`, `chroma`, `kontext`
+- **SeaArt**（dash_scope 格式）：`sdxl`（默认）、`z_image`、`z_image_turbo`
+- **Volces**：`volces_seedream_5`、`volces_seedream_4_5`、`volces_jimeng_3_1`、`volces_jimeng_3_0`、`volces_seededit_3_0`、`volces_jimeng_i2i_3_0`
+- **Alibaba**：`alibaba_wan27_image_pro`
+- **Nano**：`nano_banana_2`
 
 默认模型：`sdxl`
+
+---
+
+## 多模态 API（视频生成）
+
+### 端点
+与图像生成相同：`POST /model/v1/generation` / `GET /model/v1/generation/task/{id}`
+
+### 请求体结构（Volces / Vidu / Kling — flat params）
+
+```json
+{
+  "model": "vidu_q3_pro",
+  "dash_scope": true,
+  "moderation": true,
+  "input": [{ "params": { "prompt": "..." } }],
+  "metadata": {}
+}
+```
+
+### 请求体结构（Alibaba Wanx — 两层结构）
+
+网关规则：`input[0].params.input` → 上游 `input`，`input[0].params.parameters` → 上游 `parameters`
+
+```json
+{
+  "model": "alibaba_wanx26_t2v",
+  "moderation": true,
+  "input": [{
+    "params": {
+      "input": { "prompt": "..." },
+      "parameters": { "duration": 5 }
+    }
+  }],
+  "metadata": {}
+}
+```
+
+注意：Alibaba 模型**不加** `dash_scope: true`。
+
+### 支持的模型
+
+| 模型 | 类型 | 必填 flag | 可选 flag |
+|---|---|---|---|
+| `vidu_q3_pro` | T2V | `--prompt` | `--duration`, `--aspect-ratio`, `--resolution` |
+| `vidu_q3_pro_i2v` | I2V | `--prompt`, `--image-url` | `--duration`, `--resolution` |
+| `vidu_q3_reference` | Reference | `--prompt`, `--image-urls` | `--duration`, `--resolution` |
+| `kling_v3` | T2V | `--prompt` | `--duration`, `--aspect-ratio` |
+| `kling_v3_i2v` | I2V | `--prompt`, `--image-url` | `--duration` |
+| `alibaba_wanx26_t2v` | T2V | `--prompt` | `--duration`, `--size`, `--shot-type`, `--seed`, `--audio`, `--audio-url` |
+| `alibaba_wanx26_i2v` | I2V | `--image-url` | `--prompt`, `--resolution`（`720P`/`1080P`）, `--duration`, `--seed`, `--audio`, `--audio-url` |
+| `alibaba_wanx26_reference` | Reference | `--prompt`, `--reference-urls` | `--duration`, `--size`, `--seed`, `--audio`, `--audio-url` |
+
+**重要**：`alibaba_wanx26_reference` 的 `reference_urls` 在提交时同步校验并下载，URL 必须从中国境内服务器可访问（避免使用 Google Cloud Storage CDN 等被屏蔽的服务）。
+
+---
+
+## 多模态 API（音频生成）
+
+### 支持的模型
+
+| 模型 | 必填 flag | 可选 flag |
+|---|---|---|
+| `lyria_3_pro_preview` | `--prompt` | — |
+| `mureka_song_generator` | `--lyrics` | `--prompt`, `--mureka-model`, `--n`, `--reference-id`, `--vocal-id`, `--melody-id` |
+
+### 请求体结构（lyria）
+
+```json
+{
+  "model": "lyria_3_pro_preview",
+  "dash_scope": true,
+  "moderation": true,
+  "input": [{ "params": { "input": "epic orchestral theme" } }],
+  "metadata": {}
+}
+```
+
+### 请求体结构（mureka）
+
+```json
+{
+  "model": "mureka_song_generator",
+  "dash_scope": true,
+  "moderation": true,
+  "input": [{ "params": { "lyrics": "...", "prompt": "..." } }],
+  "metadata": {}
+}
 
 ---
 
