@@ -61,12 +61,14 @@ registerProvider({
     if (image)      params['image']      = image;
     if (imageTail)  params['image_tail'] = imageTail;
 
-    if (flags.duration)           params['duration']        = flags.duration as string;
-    if (flags.aspectRatio)         params['aspect_ratio']   = flags.aspectRatio as string;
-    if (flags.mode)               params['mode']            = flags.mode as string;
-    if (flags.negativePrompt)     params['negative_prompt'] = flags.negativePrompt as string;
-    if (flags.cfgScale !== undefined) params['cfg_scale']  = flags.cfgScale as number;
-    if (flags.sound)              params['sound']           = flags.sound as string;
+    if (flags.duration)              params['duration']        = flags.duration as string;
+    if (flags.aspectRatio)           params['aspect_ratio']    = flags.aspectRatio as string;
+    if (flags.mode)                  params['mode']            = flags.mode as string;
+    if (flags.negativePrompt)        params['negative_prompt'] = flags.negativePrompt as string;
+    if (flags.cfgScale !== undefined) params['cfg_scale']      = flags.cfgScale as number;
+    if (flags.sound)                 params['sound']           = flags.sound as string;
+    if (flags.multiShot !== undefined) params['multi_shot']    = flags.multiShot as boolean;
+    if (flags.shotType)              params['shot_type']       = flags.shotType as string;
 
     return {
       model,

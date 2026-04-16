@@ -46,8 +46,8 @@ export default defineCommand({
     // Motion / quality
     { flag: '--movement-amplitude <val>',  description: 'Motion amount: auto/small/medium/large (Vidu)' },
     { flag: '--mode <mode>',               description: 'Generation mode, e.g. "pro", "std" (Kling)' },
-    { flag: '--shot-type <type>',          description: 'Shot type: single/multi (Alibaba t2v)' },
-    { flag: '--multi-shot',                description: 'Enable multi-shot video (Kling)', type: 'boolean' },
+    { flag: '--shot-type <type>',          description: 'Shot type, e.g. "single"/"multi" (Alibaba t2v); "customize" when --multi-shot (Kling)' },
+    { flag: '--multi-shot',                description: 'Enable multi-scene video (Kling t2v and i2v)', type: 'boolean' },
     { flag: '--negative-prompt <text>',    description: 'Negative prompt (Kling)' },
     { flag: '--cfg-scale <n>',             description: 'CFG / guidance scale (Kling)', type: 'number' },
     // Audio

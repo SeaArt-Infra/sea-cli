@@ -73,11 +73,12 @@ registerProvider({
     if (flags.audioUrl) upstreamInput['audio_url'] = flags.audioUrl as string;
 
     const upstreamParameters: Record<string, unknown> = {};
-    if (flags.duration !== undefined) upstreamParameters['duration']  = flags.duration as number;
-    if (flags.size)                   upstreamParameters['size']      = flags.size as string;
-    if (flags.shotType)               upstreamParameters['shot_type'] = flags.shotType as string;
-    if (flags.seed !== undefined)     upstreamParameters['seed']      = flags.seed as number;
-    if (flags.audio !== undefined)    upstreamParameters['audio']     = flags.audio as boolean;
+    if (flags.duration !== undefined) upstreamParameters['duration']        = flags.duration as number;
+    if (flags.size)                   upstreamParameters['size']            = flags.size as string;
+    if (flags.shotType)               upstreamParameters['shot_type']       = flags.shotType as string;
+    if (flags.seed !== undefined)     upstreamParameters['seed']            = flags.seed as number;
+    if (flags.audio !== undefined)    upstreamParameters['audio']           = flags.audio as boolean;
+    if (flags.negativePrompt)         upstreamParameters['negative_prompt'] = flags.negativePrompt as string;
 
     const params: Record<string, unknown> = { input: upstreamInput };
     if (Object.keys(upstreamParameters).length > 0) params['parameters'] = upstreamParameters;
@@ -108,10 +109,12 @@ registerProvider({
     if (flags.audioUrl) upstreamInput['audio_url'] = flags.audioUrl as string;
 
     const upstreamParameters: Record<string, unknown> = {};
-    if (flags.resolution)             upstreamParameters['resolution'] = flags.resolution as string;
-    if (flags.duration !== undefined) upstreamParameters['duration']   = flags.duration as number;
-    if (flags.seed !== undefined)     upstreamParameters['seed']       = flags.seed as number;
-    if (flags.audio !== undefined)    upstreamParameters['audio']      = flags.audio as boolean;
+    if (flags.resolution)             upstreamParameters['resolution']       = flags.resolution as string;
+    if (flags.duration !== undefined) upstreamParameters['duration']         = flags.duration as number;
+    if (flags.seed !== undefined)     upstreamParameters['seed']             = flags.seed as number;
+    if (flags.audio !== undefined)    upstreamParameters['audio']            = flags.audio as boolean;
+    if (flags.negativePrompt)         upstreamParameters['negative_prompt']  = flags.negativePrompt as string;
+    if (flags.shotType)               upstreamParameters['shot_type']        = flags.shotType as string;
 
     const params: Record<string, unknown> = { input: upstreamInput };
     if (Object.keys(upstreamParameters).length > 0) params['parameters'] = upstreamParameters;
@@ -141,10 +144,12 @@ registerProvider({
     if (flags.audioUrl) upstreamInput['audio_url'] = flags.audioUrl as string;
 
     const upstreamParameters: Record<string, unknown> = {};
-    if (flags.duration !== undefined) upstreamParameters['duration'] = flags.duration as number;
-    if (flags.size)                   upstreamParameters['size']     = flags.size as string;
-    if (flags.seed !== undefined)     upstreamParameters['seed']     = flags.seed as number;
-    if (flags.audio !== undefined)    upstreamParameters['audio']    = flags.audio as boolean;
+    if (flags.duration !== undefined) upstreamParameters['duration']        = flags.duration as number;
+    if (flags.size)                   upstreamParameters['size']            = flags.size as string;
+    if (flags.seed !== undefined)     upstreamParameters['seed']            = flags.seed as number;
+    if (flags.audio !== undefined)    upstreamParameters['audio']           = flags.audio as boolean;
+    if (flags.shotType)               upstreamParameters['shot_type']       = flags.shotType as string;
+    if (flags.negativePrompt)         upstreamParameters['negative_prompt'] = flags.negativePrompt as string;
 
     const params: Record<string, unknown> = { input: upstreamInput };
     if (Object.keys(upstreamParameters).length > 0) params['parameters'] = upstreamParameters;
