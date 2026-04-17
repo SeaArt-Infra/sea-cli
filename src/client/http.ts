@@ -3,6 +3,7 @@ import type { ApiErrorBody } from '../errors/api';
 import { CLIError } from '../errors/base';
 import { ExitCode } from '../errors/codes';
 import { mapApiError } from '../errors/api';
+import { resolveApiKey } from '../auth/resolver';
 
 export interface RequestOpts {
   url: string;
@@ -22,19 +23,12 @@ export async function request(config: Config, opts: RequestOpts): Promise<Respon
   };
 
   if (!opts.noAuth) {
-    const token = config.apiKey || config.fileApiKey;
-    if (!token) {
-      throw new CLIError(
-        'No API key found.',
-        ExitCode.AUTH,
-        'Set env var:    export SAC_API_KEY=<token>\nPass directly:  --api-key <token>\nOr login:       sac auth login --api-key <token>',
-      );
-    }
-    headers['Authorization'] = `Bearer ${token}`;
+    const resolved = resolveApiKey(config);
+    headers['Authorization'] = `Bearer ${resolved.token}`;
 
     if (config.verbose) {
       process.stderr.write(`> ${opts.method ?? 'GET'} ${opts.url}\n`);
-      process.stderr.write(`> Auth: ${token.slice(0, 8)}...\n`);
+      process.stderr.write(`> Auth: ${resolved.token.slice(0, 8)}...\n`);
     }
   }
 

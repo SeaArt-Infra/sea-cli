@@ -40,6 +40,7 @@ Verify:
 
 ```bash
 sac auth status
+sac auth status --check
 ```
 
 ---
@@ -68,7 +69,7 @@ sac --non-interactive --quiet --output json <command> [flags]
 
 ### auth login
 
-Save an API key to `~/.sac/config.json`.
+Validate an API key, then save it to `~/.sac/config.json`.
 
 ```bash
 sac auth login --api-key sa-xxxxxxxx
@@ -80,23 +81,64 @@ sac auth login --api-key sa-xxxxxxxx
 |---|---|---|
 | `--api-key <token>` | string | Bearer token to store |
 
+**Validation behavior:**
+
+- `sac auth login` checks the key against the API before saving it
+- `401/403` means the key is invalid and will not be saved
+- `404` from the probe task lookup means the key is valid
+- network / timeout / `5xx` means validation is inconclusive and login fails
+
 **Stdout (success):**
 
 ```
 Logged in. Key: sa-a...xxxx
 ```
 
+**Stderr (success):**
+
+```
+Validating API key... Valid
+API key saved to /Users/you/.sac/config.json
+```
+
 ---
 
 ### auth status
 
-Check whether an API key is configured.
+Check whether an API key is configured. Add `--check` to verify it remotely.
 
 ```bash
 sac auth status --output json
+sac auth status --check --output json
 ```
 
-**Stdout (authenticated):**
+**Stdout (`--output json`, authenticated):**
+
+```json
+{
+  "authenticated": true,
+  "key": "sa-a...xxxx",
+  "source": "config file",
+  "config": "/Users/you/.sac/config.json"
+}
+```
+
+**Stdout (`--check --output json`, authenticated + verified):**
+
+```json
+{
+  "authenticated": true,
+  "key": "sa-a...xxxx",
+  "source": "SAC_API_KEY env var",
+  "verification": {
+    "status": "valid",
+    "message": "API key accepted; probe task was not found, as expected.",
+    "http_status": 404
+  }
+}
+```
+
+**Stdout (text, authenticated):**
 
 ```
 Authenticated
@@ -104,11 +146,27 @@ Authenticated
   Source: config file
 ```
 
-**Stdout (not authenticated):**
+**Stdout (`--output json`, not authenticated):**
+
+```json
+{
+  "authenticated": false,
+  "message": "Not authenticated.",
+  "hint": "Run: sac auth login --api-key <token>\nOr set: export SAC_API_KEY=<token>"
+}
+```
+
+**Stdout (text, not authenticated):**
 
 ```
 Not authenticated.
 ```
+
+**Exit codes with `--check`:**
+
+- `0` = key looks valid
+- `3` = key rejected (`401/403`)
+- `6` = verification failed due to network / timeout / server-side uncertainty
 
 ---
 
@@ -480,3 +538,5 @@ echo '[{"role":"user","content":"hello"}]' | sac chat --messages-file - --output
 --output flag   >  SAC_OUTPUT env   >  config file         >  auto-detect
 --timeout flag  >  SAC_TIMEOUT env  >  config file         >  300s
 ```
+
+This same API-key precedence is used consistently by `auth status`, `auth status --check`, and normal authenticated requests.

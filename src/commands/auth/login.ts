@@ -8,6 +8,7 @@ import { promptText, promptConfirm } from '../../utils/prompt';
 import { maskToken } from '../../utils/token';
 import type { Config } from '../../config/schema';
 import type { GlobalFlags } from '../../types/flags';
+import { probeApiKey } from '../../auth/probe';
 
 export default defineCommand({
   name: 'auth login',
@@ -53,9 +54,36 @@ export default defineCommand({
     }
 
     if (config.dryRun) {
-      process.stdout.write(`Would save API key: ${maskToken(key)}\n`);
+      process.stdout.write(`Would validate and save API key: ${maskToken(key)}\n`);
       return;
     }
+
+    process.stderr.write('Validating API key... ');
+    const probe = await probeApiKey({
+      ...config,
+      apiKey: key,
+      fileApiKey: undefined,
+    });
+
+    if (probe.status === 'invalid') {
+      process.stderr.write('Invalid\n');
+      throw new CLIError(
+        'API key validation failed.',
+        ExitCode.AUTH,
+        `${probe.message}\nRe-authenticate: sac auth login --api-key <token>`,
+      );
+    }
+
+    if (probe.status === 'unknown') {
+      process.stderr.write('Failed\n');
+      throw new CLIError(
+        'Could not validate API key.',
+        ExitCode.NETWORK,
+        `${probe.message}\nCheck your network and retry.`,
+      );
+    }
+
+    process.stderr.write('Valid\n');
 
     const existing = readConfigFile() as Record<string, unknown>;
     existing.api_key = key;

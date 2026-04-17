@@ -45,13 +45,17 @@ sac --version
 
 ```bash
 sac auth login --api-key sa-xxxxxxxx
+sac auth status --check
 ```
 
 Or use an environment variable (takes precedence over config file):
 
 ```bash
 export SAC_API_KEY=sa-xxxxxxxx
+sac auth status --check
 ```
+
+`sac auth login` validates the key against the API before saving it. `sac auth status --check` performs the same validation without mutating config.
 
 ## Quick Start
 
@@ -71,8 +75,9 @@ sac chat models
 ### auth
 
 ```bash
-sac auth login --api-key <token>   # Save API key to ~/.sac/config.json
+sac auth login --api-key <token>   # Validate and save API key to ~/.sac/config.json
 sac auth status                    # Show current auth state
+sac auth status --check            # Verify the current API key against the API
 sac auth logout                    # Remove stored API key
 ```
 

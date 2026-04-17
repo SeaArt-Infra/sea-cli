@@ -4,6 +4,7 @@ import { GLOBAL_OPTIONS } from './command';
 import { handleError } from './errors/handler';
 import { loadConfig } from './config/loader';
 import { checkForUpdate } from './updater';
+import { resolveApiKey } from './auth/resolver';
 
 const CLI_VERSION = process.env.CLI_VERSION ?? '0.1.0';
 
@@ -64,20 +65,7 @@ async function main() {
   );
 
   if (needsAuthSetup && !config.dryRun) {
-    const token = config.apiKey || config.fileApiKey || process.env.SAC_API_KEY;
-    if (!token) {
-      const { CLIError } = await import('./errors/base');
-      const { ExitCode } = await import('./errors/codes');
-      throw new CLIError(
-        'No API key found.',
-        ExitCode.AUTH,
-        'Set env var:    export SAC_API_KEY=<token>\nPass directly:  --api-key <token>\nOr login:       sac auth login --api-key <token>',
-      );
-    }
-    // Populate from env if needed
-    if (!config.apiKey && !config.fileApiKey && process.env.SAC_API_KEY) {
-      config.fileApiKey = process.env.SAC_API_KEY;
-    }
+    resolveApiKey(config);
   }
 
   await command.execute(config, flags);

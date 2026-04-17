@@ -73,8 +73,7 @@ describe('HTTP client', () => {
 
     const originalEnv = process.env.SAC_API_KEY;
     process.env.SAC_API_KEY = 'sk-from-env';
-    // fileApiKey populated from env (as main.ts does it)
-    const config = makeConfig(server.url, { apiKey: undefined, fileApiKey: 'sk-from-env' });
+    const config = makeConfig(server.url, { apiKey: undefined, fileApiKey: undefined });
     try {
       await requestJson(config, { url: `${server.url}/v1/env-key` });
       assert.strictEqual(capturedAuth, 'Bearer sk-from-env');

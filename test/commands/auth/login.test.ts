@@ -1,0 +1,106 @@
+import { after, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import authLoginCommand from '../../../src/commands/auth/login.ts';
+import type { Config } from '../../../src/config/schema.ts';
+import { CLIError } from '../../../src/errors/base.ts';
+import { ExitCode } from '../../../src/errors/codes.ts';
+import { createMockServer, jsonResponse } from '../../helpers/mock-server.ts';
+
+function makeConfig(baseUrl: string, overrides: Partial<Config> = {}): Config {
+  return {
+    apiKey: undefined,
+    fileApiKey: undefined,
+    configPath: '/tmp/test-config.json',
+    multimodalBaseUrl: baseUrl,
+    llmBaseUrl: baseUrl,
+    output: 'json',
+    timeout: 5,
+    verbose: false,
+    quiet: true,
+    noColor: true,
+    yes: false,
+    dryRun: false,
+    nonInteractive: true,
+    async: false,
+    ...overrides,
+  };
+}
+
+function makeFlags(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    quiet: true,
+    verbose: false,
+    noColor: true,
+    yes: false,
+    dryRun: false,
+    help: false,
+    nonInteractive: true,
+    async: false,
+    ...overrides,
+  };
+}
+
+describe('auth login command', () => {
+  it('refuses to save an invalid key', async () => {
+    const server = await createMockServer({
+      routes: {
+        '/v1/generation/task/': () => jsonResponse({ message: 'unauthorized' }, 401),
+      },
+    });
+    after(() => server.close());
+
+    const homeDir = mkdtempSync(join(tmpdir(), 'sac-login-invalid-'));
+    const originalHome = process.env.HOME;
+    process.env.HOME = homeDir;
+
+    try {
+      await assert.rejects(
+        () => authLoginCommand.execute(
+          makeConfig(server.url),
+          makeFlags({ apiKey: 'bad-key' }),
+        ),
+        (err: unknown) => {
+          assert.ok(err instanceof CLIError);
+          assert.strictEqual(err.exitCode, ExitCode.AUTH);
+          return true;
+        },
+      );
+
+      assert.strictEqual(existsSync(join(homeDir, '.sac', 'config.json')), false);
+    } finally {
+      if (originalHome === undefined) delete process.env.HOME;
+      else process.env.HOME = originalHome;
+      rmSync(homeDir, { recursive: true, force: true });
+    }
+  });
+
+  it('saves the key after a successful probe', async () => {
+    const server = await createMockServer({
+      routes: {
+        '/v1/generation/task/': () => jsonResponse({ message: 'task not found' }, 404),
+      },
+    });
+    after(() => server.close());
+
+    const homeDir = mkdtempSync(join(tmpdir(), 'sac-login-valid-'));
+    const originalHome = process.env.HOME;
+    process.env.HOME = homeDir;
+
+    try {
+      await authLoginCommand.execute(
+        makeConfig(server.url),
+        makeFlags({ apiKey: 'good-key' }),
+      );
+
+      const saved = JSON.parse(readFileSync(join(homeDir, '.sac', 'config.json'), 'utf-8')) as { api_key?: string };
+      assert.strictEqual(saved.api_key, 'good-key');
+    } finally {
+      if (originalHome === undefined) delete process.env.HOME;
+      else process.env.HOME = originalHome;
+      rmSync(homeDir, { recursive: true, force: true });
+    }
+  });
+});

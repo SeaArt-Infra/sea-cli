@@ -20,7 +20,7 @@ npm install          # Install dependencies
 npm run build        # Build dist/sac.mjs
 npm run lint         # ESLint static analysis (src/ test/ build.ts)
 npm run typecheck    # Type-check without emitting
-npm test             # Compile and run tests (62 cases)
+npm test             # Compile and run tests (75 cases)
 
 # Build and run
 npm run build && node dist/sac.mjs --help
@@ -48,6 +48,9 @@ src/
     schema.ts          # Config/ConfigFile interfaces, gateway URL constants
     loader.ts          # loadConfig(): flag > env > file > defaults
     paths.ts           # ~/.sac/ directory and config.json path
+  auth/
+    resolver.ts        # resolveApiKey(): flag > env > config
+    probe.ts           # probeApiKey(): validates key via nonexistent task lookup
   client/
     http.ts            # request() / requestJson(), injects Bearer token
     endpoints.ts       # All API endpoint URLs (add new endpoints here)
@@ -72,7 +75,7 @@ src/
     flags.ts           # GlobalFlags interface
   commands/
     auth/              # login, status, logout
-    generate/          # image, task
+    generate/          # image, video, audio, task, provider registry
     chat/              # index (chat), models, set-model
     config/            # show, set
 ```
@@ -110,6 +113,15 @@ The custom parser in `src/args.ts`:
 `flag > env var > ~/.sac/config.json > built-in default`
 
 Config file is written atomically (`.tmp` → rename). Permissions: 600.
+
+## Authentication Model
+
+- `sac` uses API key auth only
+- API key resolution order is `--api-key` > `SAC_API_KEY` > `~/.sac/config.json`
+- `sac auth login` validates a candidate key before saving it
+- Validation is implemented by querying a random nonexistent generation task:
+  `401/403` means invalid key, `404` means key accepted but task missing, network/5xx means validation unknown
+- `sac auth status --check` performs the same remote validation without mutating config
 
 ## Git Conventions
 

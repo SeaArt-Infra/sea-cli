@@ -1,6 +1,7 @@
-import { readFileSync, writeFileSync, existsSync } from 'fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs';
 import { execSync } from 'child_process';
 import { globSync } from 'fs';
+import { dirname } from 'path';
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf-8'));
 const VERSION = process.env.VERSION ?? pkg.version;
@@ -38,10 +39,10 @@ if (!isTest && !isE2E) {
   console.log('Built integration test bundle');
 } else {
   // Build test files (each as its own bundle, not minified, with source maps)
-  execSync('mkdir -p dist/test/helpers dist/test/output dist/test/errors dist/test/client dist/test/args dist/test/updater dist/test/commands/generate dist/test/commands/chat');
   const testFiles = globSync('test/**/*.test.ts');
   for (const file of testFiles) {
     const outFile = file.replace(/^test\//, 'dist/test/').replace(/\.ts$/, '.js');
+    mkdirSync(dirname(outFile), { recursive: true });
     execSync(
       `${esbuild} ${file} --bundle --platform=node --target=node18 --outfile=${outFile} --format=esm --external:node:*`,
       { stdio: 'inherit' },
