@@ -1,10 +1,11 @@
 import { CLIError } from './base';
 import { ExitCode } from './codes';
 import { detectOutputFormat } from '../output/formatter';
+import { getEffectiveOutputFormat } from '../output/state';
 
 export function handleError(err: unknown): never {
   if (err instanceof CLIError) {
-    const format = detectOutputFormat(process.env.SAC_OUTPUT);
+    const format = getEffectiveOutputFormat() ?? detectOutputFormat(process.env.SAC_OUTPUT);
 
     if (format === 'json') {
       process.stderr.write(JSON.stringify(err.toJSON(), null, 2) + '\n');

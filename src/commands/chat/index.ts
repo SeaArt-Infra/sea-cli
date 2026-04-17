@@ -156,8 +156,17 @@ export default defineCommand({
     }
 
     const model = (flags.model as string) || config.defaultChatModel || DEFAULT_CHAT_MODEL;
-    const shouldStream = flags.stream === true || (flags.stream === undefined && process.stdout.isTTY);
     const format = detectOutputFormat(config.output);
+    const shouldStream = flags.stream === true
+      || (flags.stream === undefined && process.stdout.isTTY && format !== 'json');
+
+    if (format === 'json' && flags.stream === true) {
+      throw new CLIError(
+        'Streaming output cannot be combined with --output json.',
+        ExitCode.USAGE,
+        'Remove --stream or use --output text.',
+      );
+    }
 
     // --- Single-turn mode (--message supplied or non-interactive) ---
     if (history.length > 0 || !isInteractive({ nonInteractive: config.nonInteractive })) {
@@ -178,6 +187,14 @@ export default defineCommand({
     }
 
     // --- Interactive REPL mode ---
+    if (format === 'json') {
+      throw new CLIError(
+        'Interactive chat REPL cannot be combined with --output json.',
+        ExitCode.USAGE,
+        'Pass --message for single-turn JSON output, or use --output text.',
+      );
+    }
+
     const modelLabel = config.noColor ? model : `\x1b[2m${model}\x1b[0m`;
     process.stderr.write(`Chat session started (${modelLabel}). Type "exit" or press Ctrl+C to quit.\n\n`);
 

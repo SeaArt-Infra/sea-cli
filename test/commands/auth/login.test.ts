@@ -103,4 +103,22 @@ describe('auth login command', () => {
       rmSync(homeDir, { recursive: true, force: true });
     }
   });
+
+  it('returns JSON in dry-run mode', async () => {
+    const logs: string[] = [];
+    const origLog = console.log;
+    console.log = (msg: string) => { logs.push(msg); };
+    try {
+      await authLoginCommand.execute(
+        makeConfig('https://api.example.com', { dryRun: true, output: 'json' }),
+        makeFlags({ apiKey: 'good-key', dryRun: true }),
+      );
+    } finally {
+      console.log = origLog;
+    }
+
+    const parsed = JSON.parse(logs.join(''));
+    assert.strictEqual(parsed.would_validate, true);
+    assert.strictEqual(parsed.would_save, true);
+  });
 });

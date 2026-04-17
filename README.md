@@ -81,6 +81,8 @@ sac auth status --check            # Verify the current API key against the API
 sac auth logout                    # Remove stored API key
 ```
 
+`auth login`, `auth status`, and `auth logout` support `--output json`.
+
 ### generate image
 
 ```bash
@@ -158,6 +160,8 @@ sac chat set-model --model deepseek-v3-0324         # Set default model
 
 > **Note for agents/automation:** Always pass `--message` and `--non-interactive`. Running `sac chat` without `--message` in a non-TTY context exits with an error. Running it in a TTY without `--message` starts an interactive REPL that blocks on keyboard input — not suitable for automation.
 
+`--output json` is only supported for non-streaming single-turn chat. `sac chat --stream --output json` and interactive REPL with `--output json` are rejected with a usage error.
+
 ### config
 
 ```bash
@@ -180,6 +184,8 @@ sac config set --key timeout --value 600
 | `--non-interactive` | Disable interactive prompts, fail on missing args |
 | `--async` | Return task ID immediately without polling |
 | `--no-color` | Disable ANSI colors |
+
+Command-specific constraints still apply. For example, `chat --stream` cannot be combined with `--output json`, and `update` only supports text output.
 
 ## Output Format
 

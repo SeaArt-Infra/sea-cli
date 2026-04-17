@@ -9,6 +9,7 @@ import { maskToken } from '../../utils/token';
 import type { Config } from '../../config/schema';
 import type { GlobalFlags } from '../../types/flags';
 import { probeApiKey } from '../../auth/probe';
+import { formatOutput, detectOutputFormat } from '../../output/formatter';
 
 export default defineCommand({
   name: 'auth login',
@@ -21,6 +22,7 @@ export default defineCommand({
     'sac auth login --api-key sa-xxxxx',
   ],
   async run(config: Config, flags: GlobalFlags) {
+    const format = detectOutputFormat(config.output);
     const envKey = process.env.SAC_API_KEY;
 
     let key = flags.apiKey as string | undefined;
@@ -32,7 +34,11 @@ export default defineCommand({
         });
         if (proceed) key = envKey;
         else {
-          process.stdout.write('Login skipped. Using environment variable.\n');
+          console.log(formatOutput({
+            skipped: true,
+            message: 'Login skipped. Using environment variable.',
+            source: 'SAC_API_KEY env var',
+          }, format));
           return;
         }
       } else {
@@ -54,7 +60,11 @@ export default defineCommand({
     }
 
     if (config.dryRun) {
-      process.stdout.write(`Would validate and save API key: ${maskToken(key)}\n`);
+      console.log(formatOutput({
+        would_validate: true,
+        would_save: true,
+        key: maskToken(key),
+      }, format));
       return;
     }
 
@@ -89,7 +99,23 @@ export default defineCommand({
     existing.api_key = key;
     await writeConfigFile(existing);
 
-    process.stderr.write(`API key saved to ${getConfigPath()}\n`);
+    const savedPath = getConfigPath();
+    if (format === 'json') {
+      console.log(formatOutput({
+        authenticated: true,
+        saved: true,
+        key: maskToken(key),
+        config: savedPath,
+        verification: {
+          status: probe.status,
+          message: probe.message,
+          ...(probe.httpStatus !== undefined ? { http_status: probe.httpStatus } : {}),
+        },
+      }, format));
+      return;
+    }
+
+    process.stderr.write(`API key saved to ${savedPath}\n`);
     process.stdout.write(`Logged in. Key: ${maskToken(key)}\n`);
   },
 });

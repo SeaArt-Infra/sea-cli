@@ -5,6 +5,7 @@ import { handleError } from './errors/handler';
 import { loadConfig } from './config/loader';
 import { checkForUpdate } from './updater';
 import { resolveApiKey } from './auth/resolver';
+import { setEffectiveOutputFormat } from './output/state';
 
 const CLI_VERSION = process.env.CLI_VERSION ?? '0.1.0';
 
@@ -58,6 +59,7 @@ async function main() {
   if (extra.length > 0) (flags as Record<string, unknown>)._positional = extra;
 
   const config = loadConfig(flags);
+  setEffectiveOutputFormat(config.output);
 
   // Check auth for commands that need it
   const needsAuthSetup = !NO_AUTH_SETUP.some(

@@ -94,6 +94,22 @@ sac auth login --api-key sa-xxxxxxxx
 Logged in. Key: sa-a...xxxx
 ```
 
+**Stdout (`--output json`, success):**
+
+```json
+{
+  "authenticated": true,
+  "saved": true,
+  "key": "sa-a...xxxx",
+  "config": "/Users/you/.sac/config.json",
+  "verification": {
+    "status": "valid",
+    "message": "API key accepted; probe task was not found, as expected.",
+    "http_status": 404
+  }
+}
+```
+
 **Stderr (success):**
 
 ```
@@ -176,6 +192,16 @@ Remove the stored API key from config.
 
 ```bash
 sac auth logout
+sac auth logout --output json
+```
+
+**Stdout (`--output json`, success):**
+
+```json
+{
+  "removed": true,
+  "message": "API key removed from config."
+}
 ```
 
 ---
@@ -305,6 +331,8 @@ Chat with an LLM. Supports single-turn (scripting) and multi-turn interactive RE
 > ```bash
 > sac --non-interactive --quiet --output json chat --message "..."
 > ```
+
+`--output json` is only valid for non-streaming single-turn chat. `--stream --output json` and interactive REPL with `--output json` are rejected.
 
 #### Single-turn (agent/scripting)
 

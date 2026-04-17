@@ -2,6 +2,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { default as chatCommand, DEFAULT_CHAT_MODEL } from '../../../src/commands/chat/index.ts';
 import type { Config } from '../../../src/config/schema.ts';
+import { CLIError } from '../../../src/errors/base.ts';
+import { ExitCode } from '../../../src/errors/codes.ts';
 
 function makeConfig(overrides: Partial<Config> = {}): Config {
   return {
@@ -184,5 +186,45 @@ describe('chat command', () => {
     const sysMsg = parsed.request.messages.find((m: { role: string }) => m.role === 'system');
     assert.ok(sysMsg);
     assert.strictEqual(sysMsg.content, 'You are a pirate.');
+  });
+
+  it('rejects --stream with --output json', async () => {
+    await assert.rejects(
+      () => chatCommand.execute(
+        makeConfig({ output: 'json' }),
+        makeFlags({ message: ['Hello'], stream: true }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof CLIError);
+        assert.strictEqual(err.exitCode, ExitCode.USAGE);
+        assert.ok(err.message.includes('--output json'));
+        return true;
+      },
+    );
+  });
+
+  it('rejects interactive REPL with --output json', async () => {
+    const originalStdoutIsTTY = process.stdout.isTTY;
+    const originalStdinIsTTY = process.stdin.isTTY;
+    Object.defineProperty(process.stdout, 'isTTY', { value: true, configurable: true });
+    Object.defineProperty(process.stdin, 'isTTY', { value: true, configurable: true });
+
+    try {
+      await assert.rejects(
+        () => chatCommand.execute(
+          makeConfig({ output: 'json', nonInteractive: false }),
+          makeFlags({ nonInteractive: false }),
+        ),
+        (err: unknown) => {
+          assert.ok(err instanceof CLIError);
+          assert.strictEqual(err.exitCode, ExitCode.USAGE);
+          assert.ok(err.message.includes('REPL'));
+          return true;
+        },
+      );
+    } finally {
+      Object.defineProperty(process.stdout, 'isTTY', { value: originalStdoutIsTTY, configurable: true });
+      Object.defineProperty(process.stdin, 'isTTY', { value: originalStdinIsTTY, configurable: true });
+    }
   });
 });
