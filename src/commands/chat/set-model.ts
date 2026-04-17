@@ -45,6 +45,11 @@ export default defineCommand({
     existing.default_chat_model = model;
     await writeConfigFile(existing);
 
+    if (format === 'json') {
+      console.log(formatOutput({ default_chat_model: model }, format));
+      return;
+    }
+
     if (!config.quiet) {
       process.stderr.write(`Default chat model set to: ${model}\n`);
     }

@@ -299,8 +299,9 @@ export const DEFAULT_MODEL_VER: Partial<Record<string, string>> = {
 ## 输出格式
 
 - TTY 环境 → `text` 格式（人类友好）
-- 管道 / 非 TTY → `json` 格式（机器友好）
+- 管道 / 非 TTY → `json` 格式（机器友好；前提是该命令支持结构化 JSON）
 - 可通过 `--output json/text` 或 `SAC_OUTPUT` 强制覆盖
+- 对于流式输出或原始行输出这类天然不适合 JSON 的模式，必须在命令层直接拒绝 `--output json`，不能静默忽略或偷偷降级
 
 错误信息统一写 stderr，`handleError()` 根据当前 format 输出纯文本或 JSON 结构体。
 

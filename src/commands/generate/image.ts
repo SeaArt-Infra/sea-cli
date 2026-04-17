@@ -12,6 +12,7 @@ import { mkdirSync, existsSync } from 'fs';
 import { join } from 'path';
 import type { Config } from '../../config/schema';
 import type { GlobalFlags } from '../../types/flags';
+import { buildProviderModelsList } from './model-list';
 
 // Importing registry triggers provider registration side-effects
 import { getProvider, allModels, modelsByProvider, modelsByCategory } from './providers/registry';
@@ -72,11 +73,11 @@ export default defineCommand({
     if (flags.listModels) {
       const byProvider = modelsByProvider('image');
       const filterProvider = flags.provider as string | undefined;
-      for (const [provider, models] of byProvider) {
-        if (filterProvider && provider !== filterProvider) continue;
-        if (format === 'json') {
-          console.log(formatOutput({ provider, models }, format));
-        } else {
+      const providers = buildProviderModelsList(byProvider, filterProvider);
+      if (format === 'json') {
+        console.log(formatOutput({ providers }, format));
+      } else {
+        for (const { provider, models } of providers) {
           process.stdout.write(`\n[${provider}]\n`);
           for (const m of models) process.stdout.write(`  ${m}\n`);
         }
@@ -172,12 +173,10 @@ export default defineCommand({
       }
 
       console.log(formatOutput({ task_id: taskId, saved }, format));
+    } else if (config.quiet && format === 'text') {
+      console.log(urls.join('\n'));
     } else {
-      if (config.quiet) {
-        console.log(urls.join('\n'));
-      } else {
-        console.log(formatOutput({ task_id: taskId, urls }, format));
-      }
+      console.log(formatOutput({ task_id: taskId, urls }, format));
     }
   },
 });

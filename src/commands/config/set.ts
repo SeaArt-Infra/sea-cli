@@ -67,6 +67,11 @@ export default defineCommand({
     existing[key] = key === 'timeout' ? Number(value) : value;
     await writeConfigFile(existing);
 
+    if (format === 'json') {
+      console.log(formatOutput({ [key]: existing[key] }, format));
+      return;
+    }
+
     if (!config.quiet) {
       console.log(formatOutput({ [key]: existing[key] }, format));
     }

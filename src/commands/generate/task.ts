@@ -36,6 +36,14 @@ export default defineCommand({
     const format = detectOutputFormat(config.output);
     const outputOnlyUrl = flags.outputOnlyUrl === true;
 
+    if (outputOnlyUrl && format === 'json') {
+      throw new CLIError(
+        '--output-only-url cannot be combined with --output json.',
+        ExitCode.USAGE,
+        'Use --output text for raw URLs, or omit --output-only-url for structured JSON.',
+      );
+    }
+
     if (flags.wait) {
       // Poll until completed / failed / timeout
       const intervalSec = flags.interval as number | undefined;

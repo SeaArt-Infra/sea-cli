@@ -21,11 +21,13 @@ sac --version
 sac auth status
 ```
 
-**Step 4 — Always use these flags when running `sac` from agent context:**
+**Step 4 — Use this baseline for agent-safe commands that support structured JSON output:**
 
 ```bash
 sac --non-interactive --quiet --output json <command> [flags]
 ```
+
+Some command modes are intentionally text-only and reject `--output json` with a usage error, including `chat --stream`, interactive `chat`, `generate task --output-only-url`, and `update`.
 
 ---
 
@@ -141,6 +143,7 @@ sac generate audio --prompt "pop anthem" --model mureka_song_generator --lyrics 
 ```bash
 sac generate task <task-id>                  # Query task status
 sac generate task <task-id> --output json    # JSON output
+sac generate task <task-id> --output-only-url  # Raw URL lines (text only)
 ```
 
 ### chat
@@ -154,8 +157,10 @@ sac chat --system "You are a helpful assistant" --message "Explain recursion"
 sac chat --message "Hello" --stream                 # Force streaming
 sac chat --messages-file messages.json              # Load from file
 sac chat models                                     # List available models
+sac chat models --output json                       # Structured model list
 sac chat models --filter claude                     # Filter by substring
 sac chat set-model --model deepseek-v3-0324         # Set default model
+sac chat set-model --model deepseek-v3-0324 --output json
 ```
 
 > **Note for agents/automation:** Always pass `--message` and `--non-interactive`. Running `sac chat` without `--message` in a non-TTY context exits with an error. Running it in a TTY without `--message` starts an interactive REPL that blocks on keyboard input — not suitable for automation.
@@ -167,6 +172,7 @@ sac chat set-model --model deepseek-v3-0324         # Set default model
 ```bash
 sac config show                                     # Show current config
 sac config set --key default_chat_model --value deepseek-v3-0324
+sac config set --key default_chat_model --value deepseek-v3-0324 --output json
 sac config set --key output --value json
 sac config set --key timeout --value 600
 ```
@@ -185,13 +191,15 @@ sac config set --key timeout --value 600
 | `--async` | Return task ID immediately without polling |
 | `--no-color` | Disable ANSI colors |
 
-Command-specific constraints still apply. For example, `chat --stream` cannot be combined with `--output json`, and `update` only supports text output.
+Command-specific constraints still apply. For example, `chat --stream`, interactive `chat`, and `generate task --output-only-url` cannot be combined with `--output json`, and `update` only supports text output.
 
 ## Output Format
 
 - **TTY**: human-readable text with spinners
-- **Pipe / non-TTY**: JSON automatically
+- **Pipe / non-TTY**: JSON automatically when the command supports structured JSON output
 - Force with `--output json` or `SAC_OUTPUT=json`
+
+Modes that intentionally stream tokens or emit raw line output reject JSON instead of silently changing behavior.
 
 ## Environment Variables
 

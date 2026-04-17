@@ -47,21 +47,23 @@ sac auth status --check
 
 ## Agent Flags
 
-Always pass these flags when running `sac` from an agent context:
+Use these flags as the default baseline when running `sac` from an agent context:
 
 | Flag | Purpose |
 |---|---|
 | `--non-interactive` | Fail immediately on missing required args instead of prompting |
 | `--quiet` | Suppress spinners, progress bars, and info messages |
-| `--output json` | Machine-readable JSON output on stdout |
+| `--output json` | Machine-readable JSON output on stdout when the command supports it |
 | `--async` | Return task ID immediately without waiting for completion (image generation) |
 | `--dry-run` | Preview what would be sent without calling the API |
 
-**Recommended agent prefix:**
+**Recommended agent prefix for structured-output commands:**
 
 ```bash
 sac --non-interactive --quiet --output json <command> [flags]
 ```
+
+Some modes are intentionally text-only and reject `--output json` with a usage error. Current examples: `chat --stream`, interactive `chat`, `generate task --output-only-url`, and `update`.
 
 ---
 
@@ -437,6 +439,7 @@ List available LLM models.
 ```bash
 sac chat models --output json
 sac chat models --filter claude --output json
+sac chat set-model --model deepseek-v3-0324 --output json
 ```
 
 **Flags:**
@@ -470,6 +473,7 @@ Set the default chat model persistently.
 
 ```bash
 sac chat set-model --model deepseek-v3-0324
+sac chat set-model --model deepseek-v3-0324 --output json
 ```
 
 **Flags:**
@@ -510,6 +514,7 @@ Set a persistent configuration value.
 
 ```bash
 sac config set --key <key> --value <value>
+sac config set --key timeout --value 600 --output json
 ```
 
 **Valid keys:**

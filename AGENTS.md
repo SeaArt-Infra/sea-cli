@@ -170,6 +170,8 @@ Every new feature MUST be backward compatible. Agents parse `--output json` outp
 - Add new fields to JSON output
 - Fix bugs without changing the happy-path output format
 
+If a mode intentionally emits raw text or streaming output, reject `--output json` explicitly instead of silently ignoring it or changing formats behind the user's back.
+
 Before merging, ask: *Would existing agent scripts that parse `--output json` or check `$?` break?* If yes → MAJOR bump required.
 
 ## Common Tasks
