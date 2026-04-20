@@ -63,6 +63,26 @@ describe('generate model list output', () => {
     assert.ok(parsed.providers.every((entry) => typeof entry.provider === 'string'));
   });
 
+  it('generate image list includes newly registered Kling image models', async () => {
+    const parsed = await captureJson(() =>
+      generateImageCommand.execute(makeConfig(), makeFlags({ provider: 'kling' })),
+    );
+    assert.deepStrictEqual(parsed.providers.map((entry) => entry.provider), ['kling']);
+    const models = parsed.providers[0]?.models ?? [];
+    assert.ok(models.includes('kling_v3_image'));
+    assert.ok(models.includes('kling_omni_image'));
+    assert.ok(models.includes('kling_v3_omni_image'));
+  });
+
+  it('generate image list includes Tencent image models', async () => {
+    const parsed = await captureJson(() =>
+      generateImageCommand.execute(makeConfig(), makeFlags({ provider: 'tencent' })),
+    );
+    assert.deepStrictEqual(parsed.providers.map((entry) => entry.provider), ['tencent']);
+    const models = parsed.providers[0]?.models ?? [];
+    assert.ok(models.includes('tencent_image_creation_3'));
+  });
+
   it('generate video emits a single JSON document', async () => {
     const parsed = await captureJson(() =>
       generateVideoCommand.execute(makeConfig(), makeFlags()),
@@ -72,13 +92,50 @@ describe('generate model list output', () => {
     assert.ok(parsed.providers.every((entry) => Array.isArray(entry.models)));
   });
 
+  it('generate video list includes newly registered Kling models', async () => {
+    const parsed = await captureJson(() =>
+      generateVideoCommand.execute(makeConfig(), makeFlags({ provider: 'kling' })),
+    );
+
+    assert.deepStrictEqual(parsed.providers.map((entry) => entry.provider), ['kling']);
+    const models = parsed.providers[0]?.models ?? [];
+    assert.ok(models.includes('kling_avatar'));
+    assert.ok(models.includes('kling_motion_control'));
+    assert.ok(models.includes('kling_v3_motion_control'));
+    assert.ok(models.includes('kling_effects_single'));
+    assert.ok(models.includes('kling_effects_multi_v16'));
+    assert.ok(models.includes('kling_duration_extension'));
+    assert.ok(models.includes('kling_lipsync'));
+    assert.ok(models.includes('kling_omni_video'));
+    assert.ok(models.includes('kling_v3_omni_video'));
+  });
+
+  it('generate video list includes Tencent Kling models', async () => {
+    const parsed = await captureJson(() =>
+      generateVideoCommand.execute(makeConfig(), makeFlags({ provider: 'tencent' })),
+    );
+    assert.deepStrictEqual(parsed.providers.map((entry) => entry.provider), ['tencent']);
+    const models = parsed.providers[0]?.models ?? [];
+    assert.ok(models.includes('tencent_kling_v3'));
+    assert.ok(models.includes('tencent_kling_v3_omni'));
+    assert.ok(models.includes('tencent_mps_super_resolution'));
+  });
+
   it('generate audio emits a single JSON document', async () => {
     const parsed = await captureJson(() =>
       generateAudioCommand.execute(makeConfig(), makeFlags()),
     );
     assert.ok(Array.isArray(parsed.providers));
-    assert.strictEqual(parsed.providers.length, 1);
-    assert.strictEqual(parsed.providers[0]?.provider, 'audio');
+    assert.ok(parsed.providers.some((entry) => entry.provider === 'audio'));
+    assert.ok(parsed.providers.some((entry) => entry.provider === 'kling'));
+  });
+
+  it('generate audio list includes kling_video_to_audio', async () => {
+    const parsed = await captureJson(() =>
+      generateAudioCommand.execute(makeConfig(), makeFlags({ provider: 'kling' })),
+    );
+    assert.deepStrictEqual(parsed.providers.map((entry) => entry.provider), ['kling']);
+    assert.ok(parsed.providers[0]?.models.includes('kling_video_to_audio'));
   });
 
   it('generate 3d emits a single JSON document', async () => {
@@ -86,9 +143,12 @@ describe('generate model list output', () => {
       generate3dCommand.execute(makeConfig(), makeFlags()),
     );
     assert.ok(Array.isArray(parsed.providers));
-    assert.strictEqual(parsed.providers.length, 1);
-    assert.strictEqual(parsed.providers[0]?.provider, 'volces');
-    assert.deepStrictEqual(parsed.providers[0]?.models, ['volces_seed3d']);
+    assert.ok(parsed.providers.some((entry) => entry.provider === 'volces'));
+    assert.ok(parsed.providers.some((entry) => entry.provider === 'tencent'));
+    assert.ok(parsed.providers.some((entry) => entry.models.includes('volces_seed3d')));
+    assert.ok(parsed.providers.some((entry) => entry.models.includes('tencent_hunyuan_3d')));
+    assert.ok(parsed.providers.some((entry) => entry.models.includes('tencent_hunyuan_3d_pro')));
+    assert.ok(parsed.providers.some((entry) => entry.models.includes('tencent_hunyuan_3d_rapid')));
   });
 
   it('list-models provider filter still works in JSON mode', async () => {

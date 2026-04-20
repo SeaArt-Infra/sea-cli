@@ -70,8 +70,16 @@ const CASES: Case[] = [
   // Alibaba image
   { model: 'alibaba_wan27_image_pro', flags: { prompt: 'a futuristic car in space, photorealistic' } },
 
+  // Kling image
+  { model: 'kling_v3_image',       flags: { prompt: 'a futuristic car in space, photorealistic', aspectRatio: '16:9' } },
+  { model: 'kling_omni_image',     flags: { prompt: 'a futuristic car poster, graphic design', aspectRatio: '16:9', imageUrl: TEST_IMAGE } },
+  { model: 'kling_v3_omni_image',  flags: { prompt: 'a futuristic car poster, graphic design', aspectRatio: '16:9', imageUrl: TEST_IMAGE } },
+
   // Nano
   { model: 'nano_banana_2', flags: { prompt: 'sci-fi car, dramatic lighting', aspectRatio: '16:9' } },
+
+  // Tencent image
+  { model: 'tencent_image_creation_3', flags: { prompt: '科幻概念跑车海报', resolution: '1024:1024', logoAdd: 1, revise: 1 } },
 
   // ── 视频 ──────────────────────────────────────────────────────────────────
 
@@ -83,9 +91,40 @@ const CASES: Case[] = [
   { model: 'vidu_q3_reference',   flags: { prompt: 'cinematic shot of the car', imageUrls: [TEST_IMAGE] } },
 
   // Kling T2V
+  { model: 'kling_v1',            flags: { prompt: 'a sci-fi car flying through clouds', aspectRatio: '16:9' } },
+  { model: 'kling_v1_5',          flags: { prompt: 'a sci-fi car flying through clouds', aspectRatio: '16:9' } },
+  { model: 'kling_v1_6',          flags: { prompt: 'a sci-fi car flying through clouds', aspectRatio: '16:9' } },
+  { model: 'kling_v2_master',     flags: { prompt: 'a sci-fi car flying through clouds', aspectRatio: '16:9' } },
+  { model: 'kling_v2_1_master',   flags: { prompt: 'a sci-fi car flying through clouds', aspectRatio: '16:9' } },
+  { model: 'kling_v2_5_turbo',    flags: { prompt: 'a sci-fi car flying through clouds', aspectRatio: '16:9' } },
+  { model: 'kling_v2_6',          flags: { prompt: 'a sci-fi car flying through clouds', aspectRatio: '16:9' } },
   { model: 'kling_v3',            flags: { prompt: 'a sci-fi car flying through clouds', aspectRatio: '16:9' } },
   // Kling I2V
-  { model: 'kling_v3_i2v',        flags: { prompt: 'the car drives into the sunset', imageUrl: TEST_IMAGE } },
+  { model: 'kling_v1_i2v',            flags: { prompt: 'the car drives into the sunset', imageUrl: TEST_IMAGE } },
+  { model: 'kling_v1_5_i2v',          flags: { prompt: 'the car drives into the sunset', imageUrl: TEST_IMAGE } },
+  { model: 'kling_v1_6_i2v',          flags: { prompt: 'the car drives into the sunset', imageUrl: TEST_IMAGE } },
+  { model: 'kling_v2_1_i2v',          flags: { prompt: 'the car drives into the sunset', imageUrl: TEST_IMAGE } },
+  { model: 'kling_v2_master_i2v',     flags: { prompt: 'the car drives into the sunset', imageUrl: TEST_IMAGE } },
+  { model: 'kling_v2_1_master_i2v',   flags: { prompt: 'the car drives into the sunset', imageUrl: TEST_IMAGE } },
+  { model: 'kling_v2_5_turbo_i2v',    flags: { prompt: 'the car drives into the sunset', imageUrl: TEST_IMAGE } },
+  { model: 'kling_v2_6_i2v',          flags: { prompt: 'the car drives into the sunset', imageUrl: TEST_IMAGE } },
+  { model: 'kling_v3_i2v',            flags: { prompt: 'the car drives into the sunset', imageUrl: TEST_IMAGE } },
+  // Kling utility / effects
+  { model: 'kling_effects_single',    flags: { imageUrl: TEST_IMAGE, effectScene: 'baseball', duration: 5 } },
+  { model: 'kling_effects_multi_v1',  flags: { imageUrls: [TEST_IMAGE, TEST_IMAGE], effectScene: 'hug', duration: 5 } },
+  { model: 'kling_effects_multi_v15', flags: { imageUrls: [TEST_IMAGE, TEST_IMAGE], effectScene: 'hug', duration: 5 } },
+  { model: 'kling_effects_multi_v16', flags: { imageUrls: [TEST_IMAGE, TEST_IMAGE], effectScene: 'hug', duration: 5 } },
+  { model: 'kling_avatar',            flags: { imageUrl: TEST_IMAGE, audioUrl: 'https://example.com/voice.mp3' }, skip: 'needs stable public audio asset' },
+  { model: 'kling_motion_control',    flags: { imageUrl: TEST_IMAGE, videoUrl: 'https://example.com/motion.mp4', characterOrientation: 'image', mode: 'std' }, skip: 'needs stable public motion video asset' },
+  { model: 'kling_v3_motion_control', flags: { imageUrl: TEST_IMAGE, videoUrl: 'https://example.com/motion.mp4', characterOrientation: 'image', mode: 'std' }, skip: 'needs stable public motion video asset' },
+  { model: 'kling_duration_extension', flags: { videoUrl: 'https://example.com/input.mp4', duration: 10 }, skip: 'needs stable public input video asset' },
+  { model: 'kling_omni_video',       flags: { prompt: 'a sci-fi car emerges from fog', aspectRatio: '16:9', duration: 5 } },
+  { model: 'kling_v3_omni_video',    flags: { prompt: 'a sci-fi car emerges from fog', aspectRatio: '16:9', duration: 5, sound: 'off' } },
+  { model: 'kling_lipsync',          flags: { lipsyncMode: 'audio2video', videoUrl: 'https://example.com/face.mp4', audioUrl: 'https://example.com/voice.mp3' }, skip: 'needs stable public face video and audio assets' },
+  // Tencent Kling
+  { model: 'tencent_kling_v3',       flags: { prompt: 'a sci-fi car emerges from fog', imageUrl: TEST_IMAGE, duration: 5 } },
+  { model: 'tencent_kling_v3_omni',  flags: { prompt: 'a sci-fi car emerges from fog', aspectRatio: '16:9', duration: 5 } },
+  { model: 'tencent_mps_super_resolution', flags: { videoUrl: 'https://example.com/input.mp4', resolution: '1080P', short: 1 }, skip: 'needs stable public input video asset' },
 
   // Alibaba video T2V
   { model: 'alibaba_wanx26_t2v',  flags: { prompt: 'a futuristic sci-fi race car speeding across Mars' } },
@@ -94,6 +133,13 @@ const CASES: Case[] = [
   // Alibaba reference (needs publicly accessible URL; Alibaba CDN image for reliable download)
   { model: 'alibaba_wanx26_reference', flags: { prompt: 'sci-fi car cinematic commercial', referenceUrls: ['https://cdn.translate.alibaba.com/r/wanx-demo-1.png'] } },
 
+  // ── 3D ────────────────────────────────────────────────────────────────────
+
+  { model: 'volces_seed3d',            flags: { prompt: 'a sci-fi toy car collectible', imageUrl: TEST_IMAGE } },
+  { model: 'tencent_hunyuan_3d',       flags: { prompt: 'a sci-fi toy car collectible', resultFormat: 'GLB' } },
+  { model: 'tencent_hunyuan_3d_pro',   flags: { prompt: 'a sci-fi toy car collectible', faceCount: 80000, generateType: 'Normal', polygonType: 'triangle' } },
+  { model: 'tencent_hunyuan_3d_rapid', flags: { prompt: 'a sci-fi toy car collectible', resultFormat: 'GLB' } },
+
   // ── 音频 ──────────────────────────────────────────────────────────────────
 
   { model: 'lyria_3_pro_preview',  flags: { prompt: 'epic orchestral sci-fi theme, fast paced' } },
@@ -101,6 +147,7 @@ const CASES: Case[] = [
     prompt: 'futuristic car racing anthem',
     lyrics: 'Speed of light, burning bright\nThrough the neon night we ride\nFuture calls, never fall\nRacing to the other side',
   }},
+  { model: 'kling_video_to_audio', flags: { videoUrl: 'https://example.com/clip.mp4', soundEffectPrompt: 'engine roar and wind', bgmPrompt: 'electronic pulse' }, skip: 'needs stable public input video asset' },
 ];
 
 // ── 结果统计 ──────────────────────────────────────────────────────────────────

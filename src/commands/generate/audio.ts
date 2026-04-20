@@ -27,9 +27,9 @@ interface GenerationCreateResponse {
 export default defineCommand({
   name: 'generate audio',
   description: 'Generate audio / music via Lyria, Mureka, or other registered providers',
-  usage: 'sac generate audio --prompt <text> --model <model> [flags]',
+  usage: 'sac generate audio --model <model> [--prompt <text>] [flags]',
   options: [
-    { flag: '--prompt <text>',             description: 'Audio / music description (required)', required: true },
+    { flag: '--prompt <text>',             description: 'Audio / music description (required for prompt-driven models)', required: true },
     { flag: '--model <model>',             description: 'Model ID. Run with --list-models to see all options.', required: true },
     { flag: '--list-models',               description: 'List all available audio models grouped by provider', type: 'boolean' },
     { flag: '--provider <name>',           description: 'Filter --list-models output by provider name' },
@@ -40,6 +40,13 @@ export default defineCommand({
     { flag: '--reference-id <id>',         description: 'Reference music ID (mureka)' },
     { flag: '--vocal-id <id>',             description: 'Vocal ID (mureka)' },
     { flag: '--melody-id <id>',            description: 'Melody ID (mureka)' },
+    // Kling audio / video-to-audio
+    { flag: '--video-url <url>',           description: 'Input video URL when supported' },
+    { flag: '--video-id <id>',             description: 'Input video task or asset ID when supported' },
+    { flag: '--sound-effect-prompt <text>', description: 'Sound effect prompt when supported' },
+    { flag: '--bgm-prompt <text>',         description: 'Background music prompt when supported' },
+    { flag: '--asmr-mode',                 description: 'Enable ASMR mode when supported', type: 'boolean' },
+    { flag: '--external-task-id <id>',     description: 'External task ID when supported by the upstream provider' },
     // Output
     { flag: '--out-dir <dir>',             description: 'Download generated files to this directory' },
     { flag: '--out-prefix <prefix>',       description: 'Filename prefix for downloads (default: audio)' },
@@ -50,6 +57,7 @@ export default defineCommand({
     'sac generate audio --prompt "Upbeat electronic music" --model lyria_3_pro_preview',
     'sac generate audio --prompt "Chill lo-fi beat" --model mureka_song_generator --lyrics "..."',
     'sac generate audio --prompt "Pop song" --model mureka_song_generator --lyrics "..." --mureka-model mureka-7.5',
+    'sac generate audio --model kling_video_to_audio --video-url https://example.com/clip.mp4 --sound-effect-prompt "rain and city ambience"',
     'sac generate audio --prompt "Jazz" --model lyria_3_pro_preview --async',
   ],
   async run(config: Config, flags: GlobalFlags) {
@@ -69,17 +77,6 @@ export default defineCommand({
         }
       }
       return;
-    }
-
-    let prompt = flags.prompt as string | undefined;
-    if (!prompt) {
-      if (isInteractive({ nonInteractive: config.nonInteractive })) {
-        const hint = await promptText({ message: 'Enter your audio prompt:' });
-        if (!hint) { process.stderr.write('Cancelled.\n'); process.exit(1); }
-        prompt = hint;
-      } else {
-        failIfMissing('prompt', 'sac generate audio --prompt <text> --model <model>');
-      }
     }
 
     const model = flags.model as string | undefined;
@@ -102,7 +99,20 @@ export default defineCommand({
       );
     }
 
-    const body = providerDef.buildBody(model!, prompt!, flags);
+    const requiresPrompt = providerDef.requiresPrompt ? providerDef.requiresPrompt(model!) : true;
+
+    let prompt = flags.prompt as string | undefined;
+    if (!prompt && requiresPrompt) {
+      if (isInteractive({ nonInteractive: config.nonInteractive })) {
+        const hint = await promptText({ message: 'Enter your audio prompt:' });
+        if (!hint) { process.stderr.write('Cancelled.\n'); process.exit(1); }
+        prompt = hint;
+      } else {
+        failIfMissing('prompt', 'sac generate audio --prompt <text> --model <model>');
+      }
+    }
+
+    const body = providerDef.buildBody(model!, prompt ?? '', flags);
 
     if (config.dryRun) {
       console.log(formatOutput({ request: body }, format));

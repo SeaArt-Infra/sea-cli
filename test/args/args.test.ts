@@ -28,6 +28,11 @@ describe('scanCommandPath', () => {
     const path = scanCommandPath(['--help'], GLOBAL_OPTIONS);
     assert.deepStrictEqual(path, []);
   });
+
+  it('does not swallow the command path after an unknown long flag', () => {
+    const path = scanCommandPath(['--bogus', 'generate', 'image'], GLOBAL_OPTIONS);
+    assert.deepStrictEqual(path, ['generate', 'image']);
+  });
 });
 
 describe('parseFlags', () => {
@@ -79,5 +84,16 @@ describe('parseFlags', () => {
       [...GLOBAL_OPTIONS, ...messageOpt],
     );
     assert.deepStrictEqual(flags.message, ['hello', 'world']);
+  });
+
+  it('rejects unknown long flags', () => {
+    assert.throws(
+      () => parseFlags(['--bogus', 'value'], GLOBAL_OPTIONS),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('Unknown flag --bogus'));
+        return true;
+      },
+    );
   });
 });

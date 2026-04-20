@@ -1,3 +1,5 @@
+import { CLIError } from './errors/base';
+import { ExitCode } from './errors/codes';
 import type { GlobalFlags } from './types/flags';
 import type { OptionDef } from './command';
 
@@ -20,20 +22,23 @@ interface FlagSchema {
   booleans: Set<string>;
   numbers: Set<string>;
   arrays: Set<string>;
+  known: Set<string>;
 }
 
 function buildSchema(options: OptionDef[]): FlagSchema {
   const booleans = new Set<string>();
   const numbers = new Set<string>();
   const arrays = new Set<string>();
+  const known = new Set<string>();
   for (const opt of options) {
     const key = flagKey(opt);
     if (!key) continue;
+    known.add(key);
     if (isBooleanDef(opt)) booleans.add(key);
     else if (opt.type === 'number') numbers.add(key);
     else if (opt.type === 'array') arrays.add(key);
   }
-  return { booleans, numbers, arrays };
+  return { booleans, numbers, arrays, known };
 }
 
 export function scanCommandPath(argv: string[], globalOptions: OptionDef[] = []): string[] {
@@ -49,7 +54,11 @@ export function scanCommandPath(argv: string[], globalOptions: OptionDef[] = [])
       const key = eqIdx !== -1 ? arg.slice(2, eqIdx) : arg.slice(2);
       const camelKey = kebabToCamel(key);
 
-      if (!globalSchema.booleans.has(camelKey) && eqIdx === -1) {
+      if (
+        eqIdx === -1 &&
+        !globalSchema.booleans.has(camelKey) &&
+        (path.length > 0 || globalSchema.known.has(camelKey))
+      ) {
         i += 2;
       } else {
         i += 1;
@@ -98,6 +107,12 @@ export function parseFlags(argv: string[], options: OptionDef[]): GlobalFlags {
       }
 
       const camelKey = kebabToCamel(key);
+      if (!schema.known.has(camelKey)) {
+        throw new CLIError(
+          `Unknown flag --${key}.`,
+          ExitCode.USAGE,
+        );
+      }
 
       if (schema.booleans.has(camelKey)) {
         (flags as Record<string, unknown>)[camelKey] = true;

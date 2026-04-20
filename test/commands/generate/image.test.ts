@@ -342,6 +342,249 @@ describe('generate image command', () => {
     assert.strictEqual(parsed.request.input[0].params.gen_mode, 'reference_char');
   });
 
+  it('supports kling_v3_image dry-run with reference image and watermark', async () => {
+    const config = makeConfig({ dryRun: true });
+    const logs: string[] = [];
+    const orig = console.log;
+    console.log = (msg: string) => { logs.push(msg); };
+    try {
+      await generateImageCommand.execute(
+        config,
+        makeFlags({
+          prompt: 'futuristic watch product photo',
+          model: 'kling_v3_image',
+          imageUrl: 'https://example.com/ref.jpg',
+          aspectRatio: '1:1',
+          resolution: '2k',
+          n: 2,
+          watermark: true,
+          elementIds: ['el_1', 'el_2'],
+          externalTaskId: 'img-001',
+          dryRun: true,
+        }),
+      );
+    } finally {
+      console.log = orig;
+    }
+    const parsed = JSON.parse(logs.join(''));
+    const params = parsed.request.input[0].params;
+    assert.strictEqual(parsed.request.model, 'kling_v3_image');
+    assert.strictEqual(params.prompt, 'futuristic watch product photo');
+    assert.strictEqual(params.image, 'https://example.com/ref.jpg');
+    assert.strictEqual(params.aspect_ratio, '1:1');
+    assert.strictEqual(params.resolution, '2k');
+    assert.strictEqual(params.n, 2);
+    assert.deepStrictEqual(params.watermark_info, { enabled: true });
+    assert.deepStrictEqual(params.element_list, [{ element_id: 'el_1' }, { element_id: 'el_2' }]);
+    assert.strictEqual(params.external_task_id, 'img-001');
+  });
+
+  it('supports tencent_image_creation_3 dry-run', async () => {
+    const config = makeConfig({ dryRun: true });
+    const logs: string[] = [];
+    const orig = console.log;
+    console.log = (msg: string) => { logs.push(msg); };
+    try {
+      await generateImageCommand.execute(
+        config,
+        makeFlags({
+          prompt: '国风山水画',
+          model: 'tencent_image_creation_3',
+          resolution: '1024:1024',
+          seed: 42,
+          logoAdd: 1,
+          revise: 0,
+          dryRun: true,
+        }),
+      );
+    } finally {
+      console.log = orig;
+    }
+    const parsed = JSON.parse(logs.join(''));
+    const params = parsed.request.input[0].params;
+    assert.strictEqual(parsed.request.model, 'tencent_image_creation_3');
+    assert.strictEqual(params.prompt, '国风山水画');
+    assert.strictEqual(params.resolution, '1024:1024');
+    assert.strictEqual(params.seed, 42);
+    assert.strictEqual(params.logo_add, 1);
+    assert.strictEqual(params.revise, 0);
+  });
+
+  it('rejects unsupported watermark flag for tencent_image_creation_3', async () => {
+    await assert.rejects(
+      () => generateImageCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          prompt: '国风山水画',
+          model: 'tencent_image_creation_3',
+          watermark: true,
+          dryRun: true,
+        }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('--logo-add'));
+        return true;
+      },
+    );
+  });
+
+  it('rejects unsupported image input for tencent_image_creation_3', async () => {
+    await assert.rejects(
+      () => generateImageCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          prompt: '国风山水画',
+          model: 'tencent_image_creation_3',
+          imageUrl: 'https://example.com/ref.jpg',
+          dryRun: true,
+        }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('--image-url'));
+        return true;
+      },
+    );
+  });
+
+  it('rejects invalid resolution for tencent_image_creation_3', async () => {
+    await assert.rejects(
+      () => generateImageCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          prompt: '国风山水画',
+          model: 'tencent_image_creation_3',
+          resolution: '720p',
+          dryRun: true,
+        }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('--resolution'));
+        return true;
+      },
+    );
+  });
+
+  it('rejects invalid logo-add value for tencent_image_creation_3', async () => {
+    await assert.rejects(
+      () => generateImageCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          prompt: '国风山水画',
+          model: 'tencent_image_creation_3',
+          logoAdd: 2,
+          dryRun: true,
+        }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('--logo-add'));
+        return true;
+      },
+    );
+  });
+
+  it('rejects negative prompt with image input for kling_v3_image', async () => {
+    await assert.rejects(
+      () => generateImageCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          prompt: 'edit this image',
+          model: 'kling_v3_image',
+          imageUrl: 'https://example.com/ref.jpg',
+          negativePrompt: 'blur',
+          dryRun: true,
+        }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('--negative-prompt'));
+        return true;
+      },
+    );
+  });
+
+  it('supports kling_omni_image with multiple references', async () => {
+    const config = makeConfig({ dryRun: true });
+    const logs: string[] = [];
+    const orig = console.log;
+    console.log = (msg: string) => { logs.push(msg); };
+    try {
+      await generateImageCommand.execute(
+        config,
+        makeFlags({
+          prompt: 'poster design with <<<image_1>>> and <<<image_2>>>',
+          model: 'kling_omni_image',
+          imageUrl: 'https://example.com/ref1.jpg',
+          imageUrls: ['https://example.com/ref2.jpg'],
+          aspectRatio: '16:9',
+          resolution: '1k',
+          externalTaskId: 'omni-img-001',
+          dryRun: true,
+        }),
+      );
+    } finally {
+      console.log = orig;
+    }
+    const parsed = JSON.parse(logs.join(''));
+    const params = parsed.request.input[0].params;
+    assert.deepStrictEqual(params.image_list, [
+      { image: 'https://example.com/ref1.jpg' },
+      { image: 'https://example.com/ref2.jpg' },
+    ]);
+    assert.strictEqual(params.aspect_ratio, '16:9');
+    assert.strictEqual(params.resolution, '1k');
+    assert.strictEqual(params.external_task_id, 'omni-img-001');
+  });
+
+  it('supports kling_v3_omni_image series output', async () => {
+    const config = makeConfig({ dryRun: true });
+    const logs: string[] = [];
+    const orig = console.log;
+    console.log = (msg: string) => { logs.push(msg); };
+    try {
+      await generateImageCommand.execute(
+        config,
+        makeFlags({
+          prompt: 'brand campaign storyboard',
+          model: 'kling_v3_omni_image',
+          resultType: 'series',
+          seriesAmount: 4,
+          resolution: '4k',
+          dryRun: true,
+        }),
+      );
+    } finally {
+      console.log = orig;
+    }
+    const parsed = JSON.parse(logs.join(''));
+    const params = parsed.request.input[0].params;
+    assert.strictEqual(params.result_type, 'series');
+    assert.strictEqual(params.series_amount, 4);
+    assert.strictEqual(params.resolution, '4k');
+  });
+
+  it('rejects series amount without series result type for kling_v3_omni_image', async () => {
+    await assert.rejects(
+      () => generateImageCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          prompt: 'brand campaign storyboard',
+          model: 'kling_v3_omni_image',
+          seriesAmount: 4,
+          dryRun: true,
+        }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('--result-type series'));
+        return true;
+      },
+    );
+  });
+
   it('supports volces_jimeng_tilesr without prompt', async () => {
     const config = makeConfig({ dryRun: true });
     const logs: string[] = [];

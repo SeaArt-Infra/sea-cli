@@ -90,6 +90,8 @@ sac auth logout                    # Remove stored API key
 ```bash
 sac generate image --prompt "text"                      # Generate with default model (sdxl)
 sac generate image --prompt "text" --model z_image --image-url https://example.com/img.webp
+sac generate image --prompt "product hero shot" --model kling_v3_image --aspect-ratio 1:1
+sac generate image --prompt "国风山水画" --model tencent_image_creation_3 --resolution 1024:1024 --logo-add 1 --revise 1
 sac generate image --prompt "text" --n 2               # Generate 2 images
 sac generate image --prompt "text" --width 1024 --height 1024
 sac generate image --prompt "text" --out-dir ./output  # Download to disk
@@ -106,6 +108,10 @@ sac generate image --list-models --provider volces     # Filter by provider
 
 **Nano models**: `nano_banana_2`
 
+**Kling models**: `kling_v3_image`, `kling_omni_image`, `kling_v3_omni_image`
+
+**Tencent models**: `tencent_image_creation_3` (text-to-image; supports `--resolution`, `--seed`, `--logo-add 0|1`, `--revise 0|1`)
+
 ### generate video
 
 ```bash
@@ -114,6 +120,16 @@ sac generate video --prompt "text" --model vidu_q3_pro --async
 sac generate video --prompt "text" --model kling_v3 --aspect-ratio 16:9
 # Image-to-video (requires --image-url)
 sac generate video --prompt "car drives away" --model kling_v3_i2v --image-url https://example.com/img.webp
+# Kling avatar
+sac generate video --model kling_avatar --image-url https://example.com/avatar.png --audio-url https://example.com/voice.mp3
+# Kling motion control
+sac generate video --model kling_motion_control --image-url https://example.com/actor.png --video-url https://example.com/ref.mp4 --character-orientation image --mode std
+# Kling Omni video
+sac generate video --prompt "a toy robot waves to camera" --model kling_omni_video --aspect-ratio 16:9
+# Kling lipsync
+sac generate video --prompt "你好，欢迎来到 SeaArt" --model kling_lipsync --lipsync-mode text2video --video-url https://example.com/face.mp4 --voice-id voice_123 --voice-language zh
+# Tencent video super-resolution
+sac generate video --model tencent_mps_super_resolution --video-url https://example.com/input.mp4 --resolution 1080P --short 1
 # Reference video (requires --image-urls)
 sac generate video --prompt "cinematic shot" --model vidu_q3_reference --image-urls https://example.com/img.webp
 # Alibaba reference video (reference_urls must be publicly accessible from China)
@@ -129,7 +145,17 @@ sac generate video --model volces_realman_avatar_picture_omni_v15 --image-url ht
 
 **Vidu models**: `vidu_q3_pro` (t2v), `vidu_q3_pro_i2v` (i2v, requires `--image-url`), `vidu_q3_reference` (reference, requires `--image-urls`)
 
-**Kling models**: `kling_v3` (t2v, supports `--aspect-ratio`), `kling_v3_i2v` (i2v, requires `--image-url`)
+**Kling models**:
+- T2V: `kling_v1`, `kling_v1_5`, `kling_v1_6`, `kling_v2_master`, `kling_v2_1_master`, `kling_v2_5_turbo`, `kling_v2_6`, `kling_v3`
+- I2V: `kling_v1_i2v`, `kling_v1_5_i2v`, `kling_v1_6_i2v`, `kling_v2_1_i2v`, `kling_v2_master_i2v`, `kling_v2_1_master_i2v`, `kling_v2_5_turbo_i2v`, `kling_v2_6_i2v`, `kling_v3_i2v`
+- Avatar: `kling_avatar` (requires `--image-url` and one of `--audio-id` / `--audio-url`)
+- Motion control: `kling_motion_control`, `kling_v3_motion_control` (require `--image-url`, `--video-url`, `--character-orientation`, `--mode`)
+- Effects: `kling_effects_single` (requires `--image-url`, `--effect-scene`, `--duration`), `kling_effects_multi_v1`, `kling_effects_multi_v15`, `kling_effects_multi_v16` (require exactly 2 images plus `--effect-scene` and `--duration`)
+- Utility: `kling_duration_extension` (requires `--video-url` and `--duration`)
+- Lipsync: `kling_lipsync` (requires `--lipsync-mode`; use `text2video` with `--prompt`, `--video-url`/`--video-id`, `--voice-id`, `--voice-language`; or `audio2video` with `--audio-url`)
+- Omni: `kling_omni_video`, `kling_v3_omni_video` (prompt-driven multi-modal video; current CLI supports prompt, image refs, video ref, aspect ratio, duration, and v3 sound switch)
+
+**Tencent video models**: `tencent_kling_v3`, `tencent_kling_v3_omni`, `tencent_mps_super_resolution` (`--video-url`, `--resolution 720P|1080P|2K|4K`, optional `--short 0|1`)
 
 **Alibaba Wanx models**: `alibaba_wanx26_t2v` (t2v), `alibaba_wanx26_i2v` (i2v, requires `--image-url`, supports `--resolution 720P/1080P`), `alibaba_wanx26_reference` (reference, requires `--reference-urls`)
 
@@ -141,7 +167,7 @@ sac generate video --model volces_realman_avatar_picture_omni_v15 --image-url ht
 
 Volces prompt rules depend on the model. `volces_seedance_3_0` requires `--prompt`; actor/avatar and draft models usually require media input instead.
 
-Key flags for video: `--duration <s>`, `--size <WxH>`, `--aspect-ratio <ratio>`, `--resolution <preset>`, `--seed <n>`, `--fps <n>`, `--frames <n>`, `--image-url <url>`, `--image-tail-url <url>`, `--image-urls <url>`, `--video-url <url>`, `--audio-url <url>`, `--service-tier <tier>`, `--draft-task-id <id>`, `--mask-urls <url>`, `--audio` (enable AI audio), `--shot-type <type>` (Wanx t2v only)
+Key flags for video: `--duration <s>`, `--size <WxH>`, `--aspect-ratio <ratio>`, `--resolution <preset>`, `--seed <n>`, `--fps <n>`, `--frames <n>`, `--image-url <url>`, `--image-tail-url <url>`, `--image-urls <url>`, `--video-url <url>`, `--video-id <id>`, `--audio-url <url>`, `--audio-id <id>`, `--voice-id <id>`, `--voice-language <lang>`, `--voice-speed <n>`, `--lipsync-mode <mode>`, `--element-ids <id>`, `--video-refer-type <type>`, `--effect-scene <scene>`, `--character-orientation <image|video>`, `--keep-original-sound <yes|no>`, `--extension-type <type>`, `--service-tier <tier>`, `--draft-task-id <id>`, `--mask-urls <url>`, `--audio` (enable AI audio), `--shot-type <type>` (Wanx t2v only)
 
 ### generate audio
 
@@ -149,18 +175,26 @@ Key flags for video: `--duration <s>`, `--size <WxH>`, `--aspect-ratio <ratio>`,
 sac generate audio --prompt "text" --model <id>
 sac generate audio --prompt "epic orchestral theme" --model lyria_3_pro_preview
 sac generate audio --prompt "pop anthem" --model mureka_song_generator --lyrics "verse1..."
+sac generate audio --model kling_video_to_audio --video-url https://example.com/clip.mp4 --sound-effect-prompt "rain and city ambience"
 ```
 
-**Models**: `lyria_3_pro_preview` (music generation from prompt), `mureka_song_generator` (song with lyrics, requires `--lyrics`)
+**Models**: `lyria_3_pro_preview` (music generation from prompt), `mureka_song_generator` (song with lyrics, requires `--lyrics`), `kling_video_to_audio` (video-to-audio, requires `--video-url` or `--video-id`)
 
 ### generate 3d
 
 ```bash
 sac generate 3d --model volces_seed3d --prompt "a stylized ceramic cat figurine" --image-url https://example.com/cat.png
+sac generate 3d --model tencent_hunyuan_3d --prompt "a carved jade dragon" --result-format GLB --enable-pbr
+sac generate 3d --model tencent_hunyuan_3d_pro --image-url https://example.com/object.png --face-count 80000 --generate-type LowPoly --polygon-type triangle
 sac generate 3d --list-models
 ```
 
 **Volces models**: `volces_seed3d` (image + prompt to 3D, requires `--prompt` and `--image-url`)
+
+**Tencent models**:
+- `tencent_hunyuan_3d` (requires exactly one of `--prompt` / `--image-url` / `--image-base64`; supports `--result-format`, `--enable-pbr`, repeated `--multi-view-image left=<url|base64:data>`)
+- `tencent_hunyuan_3d_pro` (requires exactly one of `--prompt` / `--image-url` / `--image-base64`; supports `--face-count`, `--generate-type`, `--polygon-type`, `--enable-pbr`, repeated raw `--multi-view-image <url>`)
+- `tencent_hunyuan_3d_rapid` (requires exactly one of `--prompt` / `--image-url` / `--image-base64`; supports `--result-format`, `--enable-pbr`)
 
 ### generate task
 

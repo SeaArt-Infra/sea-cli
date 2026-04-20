@@ -152,6 +152,206 @@ describe('generate 3d command', () => {
     ]);
   });
 
+  it('supports tencent_hunyuan_3d prompt dry-run', async () => {
+    const parsed = await captureJson(() =>
+      generate3dCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'tencent_hunyuan_3d',
+          prompt: 'a carved jade dragon',
+          resultFormat: 'GLB',
+          enablePbr: true,
+          multiViewImages: [
+            'left=https://example.com/left.png',
+            'right=base64:ZmFrZS1pbWFnZS1kYXRh',
+          ],
+          dryRun: true,
+        }),
+      ),
+    );
+
+    assert.strictEqual(parsed.request.model, 'tencent_hunyuan_3d');
+    assert.deepStrictEqual(parsed.request.input[0].params, {
+      prompt: 'a carved jade dragon',
+      result_format: 'GLB',
+      enable_pbr: true,
+      multi_view_images: [
+        { View: 'left', ImageUrl: 'https://example.com/left.png' },
+        { View: 'right', ImageBase64: 'ZmFrZS1pbWFnZS1kYXRh' },
+      ],
+    });
+  });
+
+  it('supports tencent_hunyuan_3d_pro image dry-run', async () => {
+    const parsed = await captureJson(() =>
+      generate3dCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'tencent_hunyuan_3d_pro',
+          imageUrl: 'https://example.com/object.png',
+          faceCount: 80000,
+          generateType: 'LowPoly',
+          polygonType: 'triangle',
+          enablePbr: true,
+          multiViewImages: [
+            'https://example.com/view-1.png',
+            'https://example.com/view-2.png',
+          ],
+          dryRun: true,
+        }),
+      ),
+    );
+
+    assert.strictEqual(parsed.request.model, 'tencent_hunyuan_3d_pro');
+    assert.deepStrictEqual(parsed.request.input[0].params, {
+      image_url: 'https://example.com/object.png',
+      face_count: 80000,
+      generate_type: 'LowPoly',
+      polygon_type: 'triangle',
+      enable_pbr: true,
+      multi_view_images: [
+        'https://example.com/view-1.png',
+        'https://example.com/view-2.png',
+      ],
+    });
+  });
+
+  it('supports tencent_hunyuan_3d_rapid image-base64 dry-run', async () => {
+    const parsed = await captureJson(() =>
+      generate3dCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'tencent_hunyuan_3d_rapid',
+          imageBase64: 'ZmFrZS1iYXNlNjQ=',
+          resultFormat: 'FBX',
+          enablePbr: true,
+          dryRun: true,
+        }),
+      ),
+    );
+
+    assert.strictEqual(parsed.request.model, 'tencent_hunyuan_3d_rapid');
+    assert.deepStrictEqual(parsed.request.input[0].params, {
+      image_base64: 'ZmFrZS1iYXNlNjQ=',
+      result_format: 'FBX',
+      enable_pbr: true,
+    });
+  });
+
+  it('requires exactly one primary input for tencent_hunyuan_3d', async () => {
+    await assert.rejects(
+      () => generate3dCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'tencent_hunyuan_3d',
+          prompt: 'a dragon',
+          imageUrl: 'https://example.com/object.png',
+          dryRun: true,
+        }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('exactly one'));
+        return true;
+      },
+    );
+  });
+
+  it('rejects unsupported tencent_hunyuan_3d_pro result-format flag', async () => {
+    await assert.rejects(
+      () => generate3dCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'tencent_hunyuan_3d_pro',
+          prompt: 'a dragon',
+          resultFormat: 'GLB',
+          dryRun: true,
+        }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('--result-format'));
+        return true;
+      },
+    );
+  });
+
+  it('rejects unsupported tencent_hunyuan_3d_rapid multi-view flag', async () => {
+    await assert.rejects(
+      () => generate3dCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'tencent_hunyuan_3d_rapid',
+          prompt: 'a dragon',
+          multiViewImages: ['left=https://example.com/left.png'],
+          dryRun: true,
+        }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('--multi-view-image'));
+        return true;
+      },
+    );
+  });
+
+  it('rejects duplicate directions for tencent_hunyuan_3d multi-view input', async () => {
+    await assert.rejects(
+      () => generate3dCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'tencent_hunyuan_3d',
+          prompt: 'a dragon',
+          multiViewImages: [
+            'left=https://example.com/left-1.png',
+            'left=https://example.com/left-2.png',
+          ],
+          dryRun: true,
+        }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('duplicate'));
+        return true;
+      },
+    );
+  });
+
+  it('accepts raw base64 with equals padding for tencent_hunyuan_3d_pro multi-view input', async () => {
+    const parsed = await captureJson(() =>
+      generate3dCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'tencent_hunyuan_3d_pro',
+          prompt: 'a dragon',
+          multiViewImages: ['ZmFrZS1iYXNlNjQ9PQ=='],
+          dryRun: true,
+        }),
+      ),
+    );
+
+    assert.deepStrictEqual(parsed.request.input[0].params.multi_view_images, ['ZmFrZS1iYXNlNjQ9PQ==']);
+  });
+
+  it('rejects out-of-range face-count for tencent_hunyuan_3d_pro', async () => {
+    await assert.rejects(
+      () => generate3dCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'tencent_hunyuan_3d_pro',
+          prompt: 'a dragon',
+          faceCount: 10,
+          dryRun: true,
+        }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('40000'));
+        return true;
+      },
+    );
+  });
+
   it('returns task_id immediately in async mode without polling', async () => {
     const server = await createMockServer({
       routes: {

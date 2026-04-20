@@ -19,6 +19,9 @@ import './kling';
 import './audio';
 import './volces-video';
 import './volces-3d';
+import './tencent-image';
+import './tencent-3d';
+import './tencent-video';
 
 export type { ProviderDef, ModelCategory } from './store';
 export { registerProvider } from './store';
