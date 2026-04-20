@@ -24,6 +24,10 @@ interface GenerationCreateResponse {
   error?: unknown;
 }
 
+export const DEFAULT_3D_TEXT_MODEL = 'tripo3d_text_to_model';
+export const DEFAULT_3D_IMAGE_MODEL = 'tripo3d_image_to_model';
+export const DEFAULT_3D_MULTIVIEW_MODEL = 'tripo3d_multiview_to_model';
+
 function detect3dExtension(url: string): string {
   const match = url.match(/\.([a-z0-9]+)(?:[?#].*)?$/i);
   const ext = match?.[1]?.toLowerCase();
@@ -33,13 +37,26 @@ function detect3dExtension(url: string): string {
   return 'glb';
 }
 
+function detectDefault3dModel(flags: GlobalFlags): string | undefined {
+  const prompt = typeof flags.prompt === 'string' && flags.prompt.length > 0;
+  const imageUrl = typeof flags.imageUrl === 'string' && flags.imageUrl.length > 0;
+  const imageUrls = Array.isArray(flags.imageUrls)
+    ? flags.imageUrls.filter((value): value is string => typeof value === 'string' && value.length > 0)
+    : [];
+
+  if (imageUrls.length > 0 && !imageUrl && !prompt) return DEFAULT_3D_MULTIVIEW_MODEL;
+  if (imageUrl && !prompt && imageUrls.length === 0) return DEFAULT_3D_IMAGE_MODEL;
+  if (prompt && !imageUrl && imageUrls.length === 0) return DEFAULT_3D_TEXT_MODEL;
+  return undefined;
+}
+
 export default defineCommand({
   name: 'generate 3d',
   description: 'Generate 3D models via registered providers',
-  usage: 'sac generate 3d --model <model> [--prompt <text> | --image-url <url> | --image-base64 <data> | --image-urls <url>...] [flags]',
+  usage: 'sac generate 3d [--model <model>] [--prompt <text> | --image-url <url> | --image-base64 <data> | --image-urls <url>...] [flags]',
   options: [
     { flag: '--prompt <text>',      description: '3D prompt (required for prompt-driven models)' },
-    { flag: '--model <model>',      description: 'Model ID. Run with --list-models to see all options.', required: true },
+    { flag: '--model <model>',      description: 'Model ID. Run with --list-models to see all options.' },
     { flag: '--list-models',        description: 'List all available 3D models grouped by provider', type: 'boolean' },
     { flag: '--provider <name>',    description: 'Filter --list-models output by provider name' },
     { flag: '--image-url <url>',    description: 'Input image URL' },
@@ -74,6 +91,9 @@ export default defineCommand({
   examples: [
     'sac generate 3d --list-models',
     'sac generate 3d --list-models --provider volces',
+    'sac generate 3d --prompt "a stylized toy robot"',
+    'sac generate 3d --image-url https://example.com/object.png',
+    'sac generate 3d --image-urls https://example.com/front.png --image-urls https://example.com/left.png --image-urls https://example.com/back.png --image-urls https://example.com/right.png --texture 0 --pbr 0',
     'sac generate 3d --model volces_seed3d --prompt "a stylized ceramic cat figurine" --image-url https://example.com/cat.png',
     'sac generate 3d --model tencent_hunyuan_3d --prompt "a carved jade dragon" --result-format GLB --enable-pbr',
     'sac generate 3d --model tencent_hunyuan_3d_pro --image-url https://example.com/object.png --face-count 80000 --generate-type LowPoly',
@@ -99,27 +119,30 @@ export default defineCommand({
       return;
     }
 
-    const model = flags.model as string | undefined;
+    const model = (flags.model as string | undefined) ?? detectDefault3dModel(flags);
     if (!model) {
-      failIfMissing('model', 'sac generate 3d --model <model> --prompt <text> --image-url <url>');
+      failIfMissing(
+        'model',
+        'sac generate 3d [--model <model>] --prompt <text> | --image-url <url> | --image-urls <url>...',
+      );
     }
 
-    const providerDef = getProvider(model!);
+    const providerDef = getProvider(model);
     if (!providerDef) {
       throw new CLIError(
-        `Unknown model "${model!}". Run \`sac generate 3d --list-models\` to see all options.`,
+        `Unknown model "${model}". Run \`sac generate 3d --list-models\` to see all options.`,
         ExitCode.USAGE,
       );
     }
 
     if (providerDef.category !== '3d') {
       throw new CLIError(
-        `Model "${model!}" is a ${providerDef.category} model. Use \`sac generate ${providerDef.category}\` instead.`,
+        `Model "${model}" is a ${providerDef.category} model. Use \`sac generate ${providerDef.category}\` instead.`,
         ExitCode.USAGE,
       );
     }
 
-    const requiresPrompt = providerDef.requiresPrompt ? providerDef.requiresPrompt(model!) : true;
+    const requiresPrompt = providerDef.requiresPrompt ? providerDef.requiresPrompt(model) : true;
 
     let prompt = flags.prompt as string | undefined;
     if (!prompt && requiresPrompt) {
@@ -128,11 +151,11 @@ export default defineCommand({
         if (!hint) { process.stderr.write('Cancelled.\n'); process.exit(1); }
         prompt = hint;
       } else {
-        failIfMissing('prompt', 'sac generate 3d --model <model> --prompt <text> --image-url <url>');
+        failIfMissing('prompt', 'sac generate 3d [--model <model>] --prompt <text>');
       }
     }
 
-    const body = providerDef.buildBody(model!, prompt ?? '', flags);
+    const body = providerDef.buildBody(model, prompt ?? '', flags);
 
     if (config.dryRun) {
       console.log(formatOutput({ request: body }, format));
@@ -142,7 +165,7 @@ export default defineCommand({
     const url = generationEndpoint(config);
 
     if (!config.quiet) {
-      process.stderr.write(`[${providerDef.provider}/${model!}]\n`);
+      process.stderr.write(`[${providerDef.provider}/${model}]\n`);
     }
 
     const createResp = await requestJson<GenerationCreateResponse>(config, {

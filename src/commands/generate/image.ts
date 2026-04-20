@@ -24,6 +24,8 @@ interface GenerationCreateResponse {
   error?: unknown;
 }
 
+export const DEFAULT_IMAGE_MODEL = 'volces_seedream_4_5';
+
 export default defineCommand({
   name: 'generate image',
   description: 'Generate images via SeaArt, Volces, Alibaba, or other registered providers',
@@ -103,8 +105,7 @@ export default defineCommand({
       return;
     }
 
-    const DEFAULT_MODEL = 'sdxl';
-    const model = (flags.model as string) || config.defaultImageModel || DEFAULT_MODEL;
+    const model = (flags.model as string) || config.defaultImageModel || DEFAULT_IMAGE_MODEL;
 
     const providerDef = getProvider(model);
     if (!providerDef) {

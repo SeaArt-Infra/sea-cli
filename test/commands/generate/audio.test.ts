@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import generateAudioCommand from '../../../src/commands/generate/audio.ts';
+import { DEFAULT_AUDIO_MODEL } from '../../../src/commands/generate/audio.ts';
 import type { Config } from '../../../src/config/schema.ts';
 
 function makeConfig(overrides: Partial<Config> = {}): Config {
@@ -50,6 +51,20 @@ async function captureJson(run: () => Promise<void>) {
 }
 
 describe('generate audio command', () => {
+  it('uses the built-in default model when --model is omitted', async () => {
+    const parsed = await captureJson(() =>
+      generateAudioCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          prompt: 'epic orchestral sci-fi theme',
+          dryRun: true,
+        }),
+      ),
+    );
+
+    assert.strictEqual(parsed.request.model, DEFAULT_AUDIO_MODEL);
+  });
+
   it('requires prompt for lyria_3_pro_preview', async () => {
     await assert.rejects(
       () => generateAudioCommand.execute(

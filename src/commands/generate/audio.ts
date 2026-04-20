@@ -24,13 +24,15 @@ interface GenerationCreateResponse {
   error?: unknown;
 }
 
+export const DEFAULT_AUDIO_MODEL = 'lyria_3_pro_preview';
+
 export default defineCommand({
   name: 'generate audio',
   description: 'Generate audio / music via Lyria, Mureka, or other registered providers',
-  usage: 'sac generate audio --model <model> [--prompt <text>] [flags]',
+  usage: 'sac generate audio [--model <model>] [--prompt <text>] [flags]',
   options: [
     { flag: '--prompt <text>',             description: 'Audio / music description (required for prompt-driven models)', required: true },
-    { flag: '--model <model>',             description: 'Model ID. Run with --list-models to see all options.', required: true },
+    { flag: '--model <model>',             description: 'Model ID. Run with --list-models to see all options.' },
     { flag: '--list-models',               description: 'List all available audio models grouped by provider', type: 'boolean' },
     { flag: '--provider <name>',           description: 'Filter --list-models output by provider name' },
     // Mureka
@@ -54,6 +56,7 @@ export default defineCommand({
   ],
   examples: [
     'sac generate audio --list-models',
+    'sac generate audio --prompt "Upbeat electronic music"',
     'sac generate audio --prompt "Upbeat electronic music" --model lyria_3_pro_preview',
     'sac generate audio --prompt "Chill lo-fi beat" --model mureka_song_generator --lyrics "..."',
     'sac generate audio --prompt "Pop song" --model mureka_song_generator --lyrics "..." --mureka-model mureka-7.5',
@@ -79,27 +82,24 @@ export default defineCommand({
       return;
     }
 
-    const model = flags.model as string | undefined;
-    if (!model) {
-      failIfMissing('model', 'sac generate audio --model <model> --prompt <text>');
-    }
+    const model = (flags.model as string | undefined) ?? DEFAULT_AUDIO_MODEL;
 
-    const providerDef = getProvider(model!);
+    const providerDef = getProvider(model);
     if (!providerDef) {
       throw new CLIError(
-        `Unknown model "${model!}". Run \`sac generate audio --list-models\` to see all options.`,
+        `Unknown model "${model}". Run \`sac generate audio --list-models\` to see all options.`,
         ExitCode.USAGE,
       );
     }
 
     if (providerDef.category !== 'audio') {
       throw new CLIError(
-        `Model "${model!}" is a ${providerDef.category} model. Use \`sac generate ${providerDef.category}\` instead.`,
+        `Model "${model}" is a ${providerDef.category} model. Use \`sac generate ${providerDef.category}\` instead.`,
         ExitCode.USAGE,
       );
     }
 
-    const requiresPrompt = providerDef.requiresPrompt ? providerDef.requiresPrompt(model!) : true;
+    const requiresPrompt = providerDef.requiresPrompt ? providerDef.requiresPrompt(model) : true;
 
     let prompt = flags.prompt as string | undefined;
     if (!prompt && requiresPrompt) {
@@ -108,11 +108,11 @@ export default defineCommand({
         if (!hint) { process.stderr.write('Cancelled.\n'); process.exit(1); }
         prompt = hint;
       } else {
-        failIfMissing('prompt', 'sac generate audio --prompt <text> --model <model>');
+        failIfMissing('prompt', 'sac generate audio [--model <model>] --prompt <text>');
       }
     }
 
-    const body = providerDef.buildBody(model!, prompt ?? '', flags);
+    const body = providerDef.buildBody(model, prompt ?? '', flags);
 
     if (config.dryRun) {
       console.log(formatOutput({ request: body }, format));
@@ -122,7 +122,7 @@ export default defineCommand({
     const url = generationEndpoint(config);
 
     if (!config.quiet) {
-      process.stderr.write(`[${providerDef.provider}/${model!}]\n`);
+      process.stderr.write(`[${providerDef.provider}/${model}]\n`);
     }
 
     const createResp = await requestJson<GenerationCreateResponse>(config, {

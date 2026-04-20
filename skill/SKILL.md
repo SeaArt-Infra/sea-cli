@@ -1,6 +1,6 @@
 ---
 name: sac
-description: Use sac (SeaArt CLI) to generate images and chat with LLMs via the SeaArt AI platform. Use when the user wants to generate images (flux, sdxl, sd3.5, anima, etc.), chat with models (deepseek, claude, gemini, gpt, etc.), list available LLM models, or manage SeaArt API credentials and config.
+description: Use sac (SeaArt CLI) to generate images, video, audio, and 3D assets, chat with LLMs, inspect task results, or manage SeaArt API credentials and config.
 ---
 
 # sac — SeaArt CLI Skill
@@ -221,7 +221,7 @@ sac generate image --prompt "a cat in space" --non-interactive --quiet --output 
 | Flag | Type | Default | Description |
 |---|---|---|---|
 | `--prompt <text>` | string | required | Image description |
-| `--model <model>` | string | `sdxl` | Model to use (see models below) |
+| `--model <model>` | string | `volces_seedream_4_5` | Model to use (see models below). If `default_image_model` is configured, config takes precedence. |
 | `--model-ver-no <ver>` | string | — | Model version ID (auto-filled for sdxl) |
 | `--n <count>` | number | 1 | Number of images |
 | `--width <px>` | number | — | Image width |
@@ -238,7 +238,9 @@ sac generate image --prompt "a cat in space" --non-interactive --quiet --output 
 
 **Supported models:**
 
-`flux`, `flux2`, `flux2_klein`, `sdxl`, `sd3.5`, `sd15`, `z_image`, `z_image_turbo`, `anima`, `chroma`, `kontext`
+`volces_seedream_4_5` is the built-in fallback when `--model` is omitted and no `default_image_model` is configured.
+
+Examples of supported models: `volces_seedream_4_5`, `volces_seedream_5`, `sdxl`, `z_image`, `z_image_turbo`, `kling_v3_image`, `tencent_image_creation_3`
 
 **Stdout (with `--output json`, polling complete):**
 
@@ -524,7 +526,7 @@ sac config set --key timeout --value 600 --output json
 | `api_key` | Bearer token |
 | `output` | `text` or `json` |
 | `timeout` | Timeout in seconds |
-| `default_image_model` | Default image generation model |
+| `default_image_model` | Default image generation model. Overrides the built-in fallback `volces_seedream_4_5`. |
 | `default_chat_model` | Default chat model |
 | `multimodal_base_url` | Override multimodal gateway URL |
 | `llm_base_url` | Override LLM gateway URL |

@@ -1,6 +1,11 @@
 import { after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import generate3dCommand from '../../../src/commands/generate/3d.ts';
+import {
+  DEFAULT_3D_IMAGE_MODEL,
+  DEFAULT_3D_MULTIVIEW_MODEL,
+  DEFAULT_3D_TEXT_MODEL,
+} from '../../../src/commands/generate/3d.ts';
 import type { Config } from '../../../src/config/schema.ts';
 import { createMockServer, jsonResponse } from '../../helpers/mock-server.ts';
 import { existsSync, mkdtempSync } from 'node:fs';
@@ -66,6 +71,73 @@ async function captureAnyJson(run: () => Promise<void>) {
 }
 
 describe('generate 3d command', () => {
+  it('uses the built-in text-to-3d model when only prompt is provided', async () => {
+    const parsed = await captureJson(() =>
+      generate3dCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          prompt: 'a stylized toy robot',
+          dryRun: true,
+        }),
+      ),
+    );
+
+    assert.strictEqual(parsed.request.model, DEFAULT_3D_TEXT_MODEL);
+  });
+
+  it('uses the built-in image-to-3d model when only image-url is provided', async () => {
+    const parsed = await captureJson(() =>
+      generate3dCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          imageUrl: 'https://example.com/object.png',
+          dryRun: true,
+        }),
+      ),
+    );
+
+    assert.strictEqual(parsed.request.model, DEFAULT_3D_IMAGE_MODEL);
+  });
+
+  it('uses the built-in multiview 3d model when only image-urls are provided', async () => {
+    const parsed = await captureJson(() =>
+      generate3dCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          imageUrls: [
+            'https://example.com/front.png',
+            'https://example.com/left.png',
+            'https://example.com/back.png',
+            'https://example.com/right.png',
+          ],
+          texture: 0,
+          pbr: 0,
+          dryRun: true,
+        }),
+      ),
+    );
+
+    assert.strictEqual(parsed.request.model, DEFAULT_3D_MULTIVIEW_MODEL);
+  });
+
+  it('still requires --model for ambiguous 3d inputs', async () => {
+    await assert.rejects(
+      () => generate3dCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          prompt: 'a toy robot',
+          imageUrl: 'https://example.com/robot.png',
+          dryRun: true,
+        }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('model'));
+        return true;
+      },
+    );
+  });
+
   it('throws on invalid model name', async () => {
     await assert.rejects(
       () => generate3dCommand.execute(

@@ -88,7 +88,7 @@ sac auth logout                    # Remove stored API key
 ### generate image
 
 ```bash
-sac generate image --prompt "text"                      # Generate with default model (sdxl)
+sac generate image --prompt "text"                      # Generate with built-in default model (volces_seedream_4_5)
 sac generate image --prompt "text" --model z_image --image-url https://example.com/img.webp
 sac generate image --prompt "product hero shot" --model kling_v3_image --aspect-ratio 1:1
 sac generate image --prompt "国风山水画" --model tencent_image_creation_3 --resolution 1024:1024 --logo-add 1 --revise 1
@@ -100,7 +100,9 @@ sac generate image --list-models                       # List all available mode
 sac generate image --list-models --provider volces     # Filter by provider
 ```
 
-**SeaArt models** (`--model <id>`): `sdxl` (default), `z_image`, `z_image_turbo`
+Built-in default model: `volces_seedream_4_5`. If `default_image_model` is configured, the config value takes precedence.
+
+**SeaArt models** (`--model <id>`): `sdxl`, `z_image`, `z_image_turbo`
 
 **Volces models**: `volces_seedream_5`, `volces_seedream_4_5`, `volces_seedream_4_0`, `volces_seedream_3_0`, `volces_seedream_4_5_multi_blend`, `volces_jimeng_3_1`, `volces_jimeng_3_0`, `volces_jimeng_i2i_3_0`, `volces_jimeng_tilesr`, `volces_seededit_3_0`, `volces_seededit_3_0_i2i`, `volces_seededit_single_ip`, `volces_seededit_multi_ip`, `volces_seededit_multi_style`, `volces_seededit_3d_style`, `volces_seededit_portrait`
 
@@ -115,7 +117,7 @@ sac generate image --list-models --provider volces     # Filter by provider
 ### generate video
 
 ```bash
-sac generate video --model <id> [--prompt "text"]
+sac generate video [--model <id>] [--prompt "text"]    # Built-in default: volces_seedance_1_5_pro
 sac generate video --prompt "text" --model vidu_q3_pro --async
 sac generate video --prompt "text" --model kling_v3 --aspect-ratio 16:9
 # Image-to-video (requires --image-url)
@@ -167,27 +169,36 @@ sac generate video --model volces_realman_avatar_picture_omni_v15 --image-url ht
 
 Volces prompt rules depend on the model. `volces_seedance_3_0` requires `--prompt`; actor/avatar and draft models usually require media input instead.
 
+Built-in default model: `volces_seedance_1_5_pro`.
+
 Key flags for video: `--duration <s>`, `--size <WxH>`, `--aspect-ratio <ratio>`, `--resolution <preset>`, `--seed <n>`, `--fps <n>`, `--frames <n>`, `--image-url <url>`, `--image-tail-url <url>`, `--image-urls <url>`, `--video-url <url>`, `--video-id <id>`, `--audio-url <url>`, `--audio-id <id>`, `--voice-id <id>`, `--voice-language <lang>`, `--voice-speed <n>`, `--lipsync-mode <mode>`, `--element-ids <id>`, `--video-refer-type <type>`, `--effect-scene <scene>`, `--character-orientation <image|video>`, `--keep-original-sound <yes|no>`, `--extension-type <type>`, `--service-tier <tier>`, `--draft-task-id <id>`, `--mask-urls <url>`, `--audio` (enable AI audio), `--shot-type <type>` (Wanx t2v only)
 
 ### generate audio
 
 ```bash
-sac generate audio --prompt "text" --model <id>
+sac generate audio [--model <id>] --prompt "text"      # Built-in default: lyria_3_pro_preview
 sac generate audio --prompt "epic orchestral theme" --model lyria_3_pro_preview
 sac generate audio --prompt "pop anthem" --model mureka_song_generator --lyrics "verse1..."
 sac generate audio --model kling_video_to_audio --video-url https://example.com/clip.mp4 --sound-effect-prompt "rain and city ambience"
 ```
+
+Built-in default model: `lyria_3_pro_preview`.
 
 **Models**: `lyria_3_pro_preview` (music generation from prompt), `mureka_song_generator` (song with lyrics, requires `--lyrics`), `kling_video_to_audio` (video-to-audio, requires `--video-url` or `--video-id`)
 
 ### generate 3d
 
 ```bash
+sac generate 3d --prompt "a stylized toy robot"        # Built-in default: tripo3d_text_to_model
+sac generate 3d --image-url https://example.com/object.png  # Built-in default: tripo3d_image_to_model
+sac generate 3d --image-urls https://example.com/front.png --image-urls https://example.com/left.png --image-urls https://example.com/back.png --image-urls https://example.com/right.png --texture 0 --pbr 0  # Built-in default: tripo3d_multiview_to_model
 sac generate 3d --model volces_seed3d --prompt "a stylized ceramic cat figurine" --image-url https://example.com/cat.png
 sac generate 3d --model tencent_hunyuan_3d --prompt "a carved jade dragon" --result-format GLB --enable-pbr
 sac generate 3d --model tencent_hunyuan_3d_pro --image-url https://example.com/object.png --face-count 80000 --generate-type LowPoly --polygon-type triangle
 sac generate 3d --list-models
 ```
+
+Built-in defaults only apply to unambiguous Tripo3D flows: prompt-only => `tripo3d_text_to_model`, single `--image-url` => `tripo3d_image_to_model`, repeated `--image-urls` => `tripo3d_multiview_to_model`. Mixed or Tencent-style inputs still require explicit `--model`.
 
 **Volces models**: `volces_seed3d` (image + prompt to 3D, requires `--prompt` and `--image-url`)
 

@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { default as generateImageCommand } from '../../../src/commands/generate/image.ts';
 import { DEFAULT_MODEL_VER } from '../../../src/commands/generate/providers/seaart.ts';
+import { DEFAULT_IMAGE_MODEL } from '../../../src/commands/generate/image.ts';
 import type { Config } from '../../../src/config/schema.ts';
 
 function makeConfig(overrides: Partial<Config> = {}): Config {
@@ -67,7 +68,7 @@ describe('generate image command', () => {
     assert.ok(logs.length > 0);
     const parsed = JSON.parse(logs.join(''));
     assert.ok(parsed.request);
-    assert.strictEqual(parsed.request.model, 'sdxl');
+    assert.strictEqual(parsed.request.model, DEFAULT_IMAGE_MODEL);
     assert.strictEqual(parsed.request.input[0].params.prompt, 'a cat');
   });
 
@@ -99,13 +100,13 @@ describe('generate image command', () => {
     assert.strictEqual(parsed.request.model, 'z_image');
   });
 
-  it('dry-run includes model_ver_no for sdxl', async () => {
+  it('dry-run includes model_ver_no for explicit sdxl', async () => {
     const config = makeConfig({ dryRun: true });
     const logs: string[] = [];
     const orig = console.log;
     console.log = (msg: string) => { logs.push(msg); };
     try {
-      await generateImageCommand.execute(config, makeFlags({ prompt: 'test', dryRun: true }));
+      await generateImageCommand.execute(config, makeFlags({ prompt: 'test', model: 'sdxl', dryRun: true }));
     } finally {
       console.log = orig;
     }

@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import generateVideoCommand from '../../../src/commands/generate/video.ts';
+import { DEFAULT_VIDEO_MODEL } from '../../../src/commands/generate/video.ts';
 import type { Config } from '../../../src/config/schema.ts';
 
 function makeConfig(overrides: Partial<Config> = {}): Config {
@@ -50,6 +51,20 @@ async function captureJson(run: () => Promise<void>) {
 }
 
 describe('generate video command', () => {
+  it('uses the built-in default model when --model is omitted', async () => {
+    const parsed = await captureJson(() =>
+      generateVideoCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          prompt: 'mist over a lake at sunrise',
+          dryRun: true,
+        }),
+      ),
+    );
+
+    assert.strictEqual(parsed.request.model, DEFAULT_VIDEO_MODEL);
+  });
+
   it('requires prompt for volces_seedance_3_0', async () => {
     await assert.rejects(
       () => generateVideoCommand.execute(

@@ -24,6 +24,8 @@ interface GenerationCreateResponse {
   error?: unknown;
 }
 
+export const DEFAULT_VIDEO_MODEL = 'volces_seedance_1_5_pro';
+
 const PIXVERSE_ONLY_FLAGS: Array<[string, string]> = [
   ['motionMode', 'motion-mode'],
   ['cameraMovement', 'camera-movement'],
@@ -53,10 +55,10 @@ function rejectProviderSpecificFlags(model: string, provider: string, flags: Glo
 export default defineCommand({
   name: 'generate video',
   description: 'Generate videos via Vidu, Kling, Alibaba, or other registered providers',
-  usage: 'sac generate video --model <model> [--prompt <text>] [flags]',
+  usage: 'sac generate video [--model <model>] [--prompt <text>] [flags]',
   options: [
     { flag: '--prompt <text>',             description: 'Video description (required for prompt-driven models)', required: true },
-    { flag: '--model <model>',             description: 'Model ID. Run with --list-models to see all options.', required: true },
+    { flag: '--model <model>',             description: 'Model ID. Run with --list-models to see all options.' },
     { flag: '--list-models',               description: 'List all available video models grouped by provider', type: 'boolean' },
     { flag: '--provider <name>',           description: 'Filter --list-models output by provider name' },
     // Common video
@@ -148,6 +150,7 @@ export default defineCommand({
   examples: [
     'sac generate video --list-models',
     'sac generate video --list-models --provider vidu',
+    'sac generate video --prompt "A sunset timelapse"',
     'sac generate video --prompt "A sunset timelapse" --model vidu_q3_pro',
     'sac generate video --prompt "Animate this photo" --model vidu_q3_pro_i2v --image-url https://example.com/photo.jpg',
     'sac generate video --model vidu_q3_pro_start_end --image-url https://example.com/start.jpg --image-tail-url https://example.com/end.jpg --duration 5',
@@ -190,29 +193,26 @@ export default defineCommand({
       return;
     }
 
-    const model = flags.model as string | undefined;
-    if (!model) {
-      failIfMissing('model', 'sac generate video --model <model> --prompt <text>');
-    }
+    const model = (flags.model as string | undefined) ?? DEFAULT_VIDEO_MODEL;
 
-    const providerDef = getProvider(model!);
+    const providerDef = getProvider(model);
     if (!providerDef) {
       throw new CLIError(
-        `Unknown model "${model!}". Run \`sac generate video --list-models\` to see all options.`,
+        `Unknown model "${model}". Run \`sac generate video --list-models\` to see all options.`,
         ExitCode.USAGE,
       );
     }
 
     if (providerDef.category !== 'video') {
       throw new CLIError(
-        `Model "${model!}" is a ${providerDef.category} model. Use \`sac generate ${providerDef.category}\` instead.`,
+        `Model "${model}" is a ${providerDef.category} model. Use \`sac generate ${providerDef.category}\` instead.`,
         ExitCode.USAGE,
       );
     }
 
-    rejectProviderSpecificFlags(model!, providerDef.provider, flags);
+    rejectProviderSpecificFlags(model, providerDef.provider, flags);
 
-    const requiresPrompt = providerDef.requiresPrompt ? providerDef.requiresPrompt(model!) : true;
+    const requiresPrompt = providerDef.requiresPrompt ? providerDef.requiresPrompt(model) : true;
 
     let prompt = flags.prompt as string | undefined;
     if (!prompt && requiresPrompt) {
@@ -221,11 +221,11 @@ export default defineCommand({
         if (!hint) { process.stderr.write('Cancelled.\n'); process.exit(1); }
         prompt = hint;
       } else {
-        failIfMissing('prompt', 'sac generate video --model <model> --prompt <text>');
+        failIfMissing('prompt', 'sac generate video [--model <model>] --prompt <text>');
       }
     }
 
-    const body = providerDef.buildBody(model!, prompt ?? '', flags);
+    const body = providerDef.buildBody(model, prompt ?? '', flags);
 
     if (config.dryRun) {
       console.log(formatOutput({ request: body }, format));
@@ -235,7 +235,7 @@ export default defineCommand({
     const url = generationEndpoint(config);
 
     if (!config.quiet) {
-      process.stderr.write(`[${providerDef.provider}/${model!}]\n`);
+      process.stderr.write(`[${providerDef.provider}/${model}]\n`);
     }
 
     const createResp = await requestJson<GenerationCreateResponse>(config, {
