@@ -41,7 +41,11 @@ function buildSchema(options: OptionDef[]): FlagSchema {
   return { booleans, numbers, arrays, known };
 }
 
-export function scanCommandPath(argv: string[], globalOptions: OptionDef[] = []): string[] {
+export function scanCommandPath(
+  argv: string[],
+  globalOptions: OptionDef[] = [],
+  commandRoots: string[] = [],
+): string[] {
   const globalSchema = buildSchema(globalOptions);
   const path: string[] = [];
   let i = 0;
@@ -53,11 +57,23 @@ export function scanCommandPath(argv: string[], globalOptions: OptionDef[] = [])
       const eqIdx = arg.indexOf('=');
       const key = eqIdx !== -1 ? arg.slice(2, eqIdx) : arg.slice(2);
       const camelKey = kebabToCamel(key);
+      const nextArg = argv[i + 1];
+      const afterNextArg = argv[i + 2];
+      const nextIsKnownCommandRoot = typeof nextArg === 'string' && commandRoots.includes(nextArg);
+      const afterNextIsKnownCommandRoot = typeof afterNextArg === 'string' && commandRoots.includes(afterNextArg);
 
       if (
         eqIdx === -1 &&
         !globalSchema.booleans.has(camelKey) &&
         (path.length > 0 || globalSchema.known.has(camelKey))
+      ) {
+        i += 2;
+      } else if (
+        eqIdx === -1 &&
+        path.length === 0 &&
+        !globalSchema.known.has(camelKey) &&
+        !nextIsKnownCommandRoot &&
+        afterNextIsKnownCommandRoot
       ) {
         i += 2;
       } else {

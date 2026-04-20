@@ -16,12 +16,14 @@ import './alibaba';
 import './nano';
 import './vidu';
 import './kling';
+import './pixverse';
 import './audio';
 import './volces-video';
 import './volces-3d';
 import './tencent-image';
 import './tencent-3d';
 import './tencent-video';
+import './tripo3d';
 
 export type { ProviderDef, ModelCategory } from './store';
 export { registerProvider } from './store';

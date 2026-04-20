@@ -40,7 +40,7 @@ async function main() {
     process.exit(0);
   }
 
-  const commandPath = scanCommandPath(argv, GLOBAL_OPTIONS);
+  const commandPath = scanCommandPath(argv, GLOBAL_OPTIONS, registry.topLevelCommands());
 
   if (argv.includes('--help') || argv.includes('-h')) {
     registry.printHelp(commandPath, process.stderr);

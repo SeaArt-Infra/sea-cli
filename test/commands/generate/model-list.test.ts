@@ -83,6 +83,25 @@ describe('generate model list output', () => {
     assert.ok(models.includes('tencent_image_creation_3'));
   });
 
+  it('generate image list includes Alibaba image models', async () => {
+    const parsed = await captureJson(() =>
+      generateImageCommand.execute(makeConfig(), makeFlags({ provider: 'alibaba' })),
+    );
+    assert.deepStrictEqual(parsed.providers.map((entry) => entry.provider), ['alibaba']);
+    const models = parsed.providers[0]?.models ?? [];
+    assert.ok(models.includes('alibaba_wan27_image'));
+    assert.ok(models.includes('alibaba_wan27_image_pro'));
+  });
+
+  it('generate image list includes Tripo3D image models', async () => {
+    const parsed = await captureJson(() =>
+      generateImageCommand.execute(makeConfig(), makeFlags({ provider: 'tripo3d' })),
+    );
+    assert.deepStrictEqual(parsed.providers.map((entry) => entry.provider), ['tripo3d']);
+    const models = parsed.providers[0]?.models ?? [];
+    assert.ok(models.includes('tripo3d_text_to_image'));
+  });
+
   it('generate video emits a single JSON document', async () => {
     const parsed = await captureJson(() =>
       generateVideoCommand.execute(makeConfig(), makeFlags()),
@@ -121,6 +140,31 @@ describe('generate model list output', () => {
     assert.ok(models.includes('tencent_mps_super_resolution'));
   });
 
+  it('generate video list includes Alibaba video models', async () => {
+    const parsed = await captureJson(() =>
+      generateVideoCommand.execute(makeConfig(), makeFlags({ provider: 'alibaba' })),
+    );
+    assert.deepStrictEqual(parsed.providers.map((entry) => entry.provider), ['alibaba']);
+    const models = parsed.providers[0]?.models ?? [];
+    assert.ok(models.includes('alibaba_wan27_t2v'));
+    assert.ok(models.includes('alibaba_wan27_i2v'));
+    assert.ok(models.includes('alibaba_wan27_r2v'));
+    assert.ok(models.includes('alibaba_wan27_videoedit'));
+    assert.ok(models.includes('alibaba_wanx26_i2v_flash'));
+  });
+
+  it('generate video list includes PixVerse video models', async () => {
+    const parsed = await captureJson(() =>
+      generateVideoCommand.execute(makeConfig(), makeFlags({ provider: 'pixverse' })),
+    );
+    assert.deepStrictEqual(parsed.providers.map((entry) => entry.provider), ['pixverse']);
+    const models = parsed.providers[0]?.models ?? [];
+    assert.ok(models.includes('pixverse_v5_6_fusion'));
+    assert.ok(models.includes('pixverse_v6_t2v'));
+    assert.ok(models.includes('pixverse_v6_i2v'));
+    assert.ok(models.includes('pixverse_v6_transition'));
+  });
+
   it('generate audio emits a single JSON document', async () => {
     const parsed = await captureJson(() =>
       generateAudioCommand.execute(makeConfig(), makeFlags()),
@@ -145,10 +189,14 @@ describe('generate model list output', () => {
     assert.ok(Array.isArray(parsed.providers));
     assert.ok(parsed.providers.some((entry) => entry.provider === 'volces'));
     assert.ok(parsed.providers.some((entry) => entry.provider === 'tencent'));
+    assert.ok(parsed.providers.some((entry) => entry.provider === 'tripo3d'));
     assert.ok(parsed.providers.some((entry) => entry.models.includes('volces_seed3d')));
     assert.ok(parsed.providers.some((entry) => entry.models.includes('tencent_hunyuan_3d')));
     assert.ok(parsed.providers.some((entry) => entry.models.includes('tencent_hunyuan_3d_pro')));
     assert.ok(parsed.providers.some((entry) => entry.models.includes('tencent_hunyuan_3d_rapid')));
+    assert.ok(parsed.providers.some((entry) => entry.models.includes('tripo3d_image_to_model')));
+    assert.ok(parsed.providers.some((entry) => entry.models.includes('tripo3d_multiview_to_model')));
+    assert.ok(parsed.providers.some((entry) => entry.models.includes('tripo3d_text_to_model')));
   });
 
   it('list-models provider filter still works in JSON mode', async () => {

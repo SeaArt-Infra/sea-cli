@@ -238,6 +238,124 @@ describe('generate 3d command', () => {
     });
   });
 
+  it('supports tripo3d_text_to_model dry-run', async () => {
+    const parsed = await captureJson(() =>
+      generate3dCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'tripo3d_text_to_model',
+          prompt: 'a stylized toy robot',
+          modelVersion: 'v3.0-20250812',
+          modelSeed: 42,
+          faceLimit: 4000,
+          texture: 1,
+          pbr: 1,
+          textureSeed: 7,
+          textureAlignment: 'geometry',
+          textureQuality: 'detailed',
+          autoSize: 1,
+          style: 'low_poly',
+          orientation: 'front',
+          quad: 0,
+          compress: 'meshopt',
+          smartLowPoly: 1,
+          generateParts: 0,
+          geometryQuality: 'detailed',
+          dryRun: true,
+        }),
+      ),
+    );
+
+    assert.strictEqual(parsed.request.model, 'tripo3d_text_to_model');
+    assert.deepStrictEqual(parsed.request.input[0].params, {
+      model_version: 'v3.0-20250812',
+      model_seed: 42,
+      texture: true,
+      pbr: true,
+      quad: false,
+      smart_low_poly: true,
+      face_limit: 4000,
+      texture_seed: 7,
+      texture_alignment: 'geometry',
+      texture_quality: 'detailed',
+      auto_size: true,
+      style: 'low_poly',
+      orientation: 'front',
+      geometry_quality: 'detailed',
+      compress: 'meshopt',
+      generate_parts: false,
+      prompt: 'a stylized toy robot',
+    });
+  });
+
+  it('supports tripo3d_image_to_model dry-run', async () => {
+    const parsed = await captureJson(() =>
+      generate3dCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'tripo3d_image_to_model',
+          imageUrl: 'https://example.com/object.png',
+          modelVersion: 'Turbo-v1.0-20250506',
+          texture: 1,
+          pbr: 1,
+          style: 'realistic',
+          orientation: 'front',
+          geometryQuality: 'standard',
+          dryRun: true,
+        }),
+      ),
+    );
+
+    assert.strictEqual(parsed.request.model, 'tripo3d_image_to_model');
+    assert.deepStrictEqual(parsed.request.input[0].params, {
+      model_version: 'Turbo-v1.0-20250506',
+      texture: true,
+      pbr: true,
+      style: 'realistic',
+      orientation: 'front',
+      geometry_quality: 'standard',
+      file: { url: 'https://example.com/object.png' },
+    });
+  });
+
+  it('supports tripo3d_multiview_to_model dry-run', async () => {
+    const parsed = await captureJson(() =>
+      generate3dCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'tripo3d_multiview_to_model',
+          imageUrls: [
+            'https://example.com/front.png',
+            'https://example.com/left.png',
+            'https://example.com/back.png',
+            'https://example.com/right.png',
+          ],
+          modelVersion: 'v2.5-20250123',
+          texture: 0,
+          pbr: 0,
+          quad: 0,
+          generateParts: 1,
+          dryRun: true,
+        }),
+      ),
+    );
+
+    assert.strictEqual(parsed.request.model, 'tripo3d_multiview_to_model');
+    assert.deepStrictEqual(parsed.request.input[0].params, {
+      model_version: 'v2.5-20250123',
+      texture: false,
+      pbr: false,
+      quad: false,
+      generate_parts: true,
+      files: [
+        { type: 'image', url: 'https://example.com/front.png' },
+        { type: 'image', url: 'https://example.com/left.png' },
+        { type: 'image', url: 'https://example.com/back.png' },
+        { type: 'image', url: 'https://example.com/right.png' },
+      ],
+    });
+  });
+
   it('requires exactly one primary input for tencent_hunyuan_3d', async () => {
     await assert.rejects(
       () => generate3dCommand.execute(
@@ -252,6 +370,91 @@ describe('generate 3d command', () => {
       (err: unknown) => {
         assert.ok(err instanceof Error);
         assert.ok(err.message.includes('exactly one'));
+        return true;
+      },
+    );
+  });
+
+  it('rejects generate-parts without explicitly disabling texture and pbr for tripo3d_multiview_to_model', async () => {
+    await assert.rejects(
+      () => generate3dCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'tripo3d_multiview_to_model',
+          imageUrls: [
+            'https://example.com/front.png',
+            'https://example.com/left.png',
+            'https://example.com/back.png',
+            'https://example.com/right.png',
+          ],
+          generateParts: 1,
+          dryRun: true,
+        }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('--texture 0'));
+        return true;
+      },
+    );
+  });
+
+  it('rejects wrong image count for tripo3d_multiview_to_model', async () => {
+    await assert.rejects(
+      () => generate3dCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'tripo3d_multiview_to_model',
+          imageUrls: [
+            'https://example.com/front.png',
+            'https://example.com/left.png',
+            'https://example.com/back.png',
+          ],
+          dryRun: true,
+        }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('exactly 4 --image-urls'));
+        return true;
+      },
+    );
+  });
+
+  it('rejects tripo-only flags on volces_seed3d', async () => {
+    await assert.rejects(
+      () => generate3dCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'volces_seed3d',
+          prompt: 'a toy robot',
+          imageUrl: 'https://example.com/robot.png',
+          modelVersion: 'v2.5-20250123',
+          dryRun: true,
+        }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('--model-version'));
+        return true;
+      },
+    );
+  });
+
+  it('rejects tripo-only flags on tencent_hunyuan_3d', async () => {
+    await assert.rejects(
+      () => generate3dCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'tencent_hunyuan_3d',
+          prompt: 'a dragon',
+          texture: 1,
+          dryRun: true,
+        }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('--texture'));
         return true;
       },
     );

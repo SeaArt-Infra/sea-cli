@@ -257,6 +257,450 @@ describe('generate video command', () => {
     assert.strictEqual(params.pe_fast_mode, true);
   });
 
+  it('supports vidu_q1 dry-run with style', async () => {
+    const parsed = await captureJson(() =>
+      generateVideoCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'vidu_q1',
+          prompt: 'a hand-drawn fox runs through a field',
+          style: 'anime',
+          aspectRatio: '1:1',
+          movementAmplitude: 'medium',
+          bgm: true,
+          payload: 'opaque',
+          callbackUrl: 'https://example.com/callback',
+          dryRun: true,
+        }),
+      ),
+    );
+
+    const params = parsed.request.input[0].params;
+    assert.strictEqual(params.prompt, 'a hand-drawn fox runs through a field');
+    assert.strictEqual(params.style, 'anime');
+    assert.strictEqual(params.aspect_ratio, '1:1');
+    assert.strictEqual(params.movement_amplitude, 'medium');
+    assert.strictEqual(params.bgm, true);
+    assert.strictEqual(params.payload, 'opaque');
+    assert.strictEqual(params.callback_url, 'https://example.com/callback');
+  });
+
+  it('supports vidu_q2 dry-run with off-peak', async () => {
+    const parsed = await captureJson(() =>
+      generateVideoCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'vidu_q2',
+          prompt: 'a red balloon floats above a city skyline',
+          duration: 8,
+          resolution: '1080p',
+          aspectRatio: '4:3',
+          bgm: true,
+          offPeak: true,
+          callbackUrl: 'https://example.com/q2-callback',
+          dryRun: true,
+        }),
+      ),
+    );
+
+    const params = parsed.request.input[0].params;
+    assert.strictEqual(params.duration, 8);
+    assert.strictEqual(params.resolution, '1080p');
+    assert.strictEqual(params.aspect_ratio, '4:3');
+    assert.strictEqual(params.off_peak, true);
+    assert.strictEqual(params.callback_url, 'https://example.com/q2-callback');
+  });
+
+  it('supports vidu_q3_turbo_i2v dry-run with watermark metadata', async () => {
+    const parsed = await captureJson(() =>
+      generateVideoCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'vidu_q3_turbo_i2v',
+          imageUrl: 'https://example.com/start.jpg',
+          prompt: 'the subject turns and smiles',
+          duration: 6,
+          resolution: '2K',
+          movementAmplitude: 'large',
+          audio: true,
+          offPeak: true,
+          watermark: true,
+          watermarkPosition: 4,
+          watermarkUrl: 'https://example.com/wm.png',
+          metaData: '{"label":"campaign"}',
+          dryRun: true,
+        }),
+      ),
+    );
+
+    const params = parsed.request.input[0].params;
+    assert.deepStrictEqual(params.images, ['https://example.com/start.jpg']);
+    assert.strictEqual(params.resolution, '2K');
+    assert.strictEqual(params.watermark, true);
+    assert.strictEqual(params.wm_position, 4);
+    assert.strictEqual(params.wm_url, 'https://example.com/wm.png');
+    assert.strictEqual(params.meta_data, '{"label":"campaign"}');
+  });
+
+  it('supports vidu_q3_pro_start_end with explicit first and last frames', async () => {
+    const parsed = await captureJson(() =>
+      generateVideoCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'vidu_q3_pro_start_end',
+          imageUrl: 'https://example.com/first.jpg',
+          imageTailUrl: 'https://example.com/last.jpg',
+          prompt: 'camera moves forward',
+          duration: 5,
+          resolution: '720p',
+          aspectRatio: '16:9',
+          audio: true,
+          dryRun: true,
+        }),
+      ),
+    );
+
+    const params = parsed.request.input[0].params;
+    assert.deepStrictEqual(params.images, [
+      'https://example.com/first.jpg',
+      'https://example.com/last.jpg',
+    ]);
+    assert.strictEqual(params.prompt, 'camera moves forward');
+    assert.strictEqual(params.audio, true);
+  });
+
+  it('rejects prompt together with recommend prompt for vidu_q3_turbo_start_end', async () => {
+    await assert.rejects(
+      () => generateVideoCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'vidu_q3_turbo_start_end',
+          imageUrl: 'https://example.com/first.jpg',
+          imageTailUrl: 'https://example.com/last.jpg',
+          prompt: 'should be ignored',
+          recommendPrompt: true,
+          dryRun: true,
+        }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('--recommend-prompt'));
+        return true;
+      },
+    );
+  });
+
+  it('supports vidu_q3_reference dry-run', async () => {
+    const parsed = await captureJson(() =>
+      generateVideoCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'vidu_q3_reference',
+          prompt: 'a robot walks through the studio',
+          imageUrl: 'https://example.com/ref-1.jpg',
+          imageUrls: ['https://example.com/ref-2.jpg'],
+          duration: 4,
+          aspectRatio: 'auto',
+          audio: true,
+          watermark: true,
+          watermarkPosition: 2,
+          dryRun: true,
+        }),
+      ),
+    );
+
+    const params = parsed.request.input[0].params;
+    assert.deepStrictEqual(params.images, [
+      'https://example.com/ref-1.jpg',
+      'https://example.com/ref-2.jpg',
+    ]);
+    assert.strictEqual(params.aspect_ratio, 'auto');
+    assert.strictEqual(params.watermark, true);
+    assert.strictEqual(params.wm_position, 2);
+  });
+
+  it('rejects reserved sounds for vidu_q3_reference', async () => {
+    await assert.rejects(
+      () => generateVideoCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'vidu_q3_reference',
+          prompt: 'a robot walks through the studio',
+          sounds: ['https://example.com/ref.mp3'],
+          dryRun: true,
+        }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('reserved'));
+        return true;
+      },
+    );
+  });
+
+  it('supports vidu_q3_mix_reference dry-run', async () => {
+    const parsed = await captureJson(() =>
+      generateVideoCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'vidu_q3_mix_reference',
+          prompt: 'a fashion commercial with soft camera moves',
+          imageUrl: 'https://example.com/front.jpg',
+          imageTailUrl: 'https://example.com/back.jpg',
+          imageUrls: ['https://example.com/ref-1.jpg', 'https://example.com/ref-2.jpg'],
+          characterReferenceUrl: 'https://example.com/character.jpg',
+          styleReferenceUrl: 'https://example.com/style.jpg',
+          characterReferenceWeight: 0.8,
+          styleReferenceWeight: 0.4,
+          enhancePrompt: true,
+          duration: 7,
+          resolution: '1080p',
+          watermark: true,
+          dryRun: true,
+        }),
+      ),
+    );
+
+    const params = parsed.request.input[0].params;
+    assert.deepStrictEqual(params.images, [
+      'https://example.com/front.jpg',
+      'https://example.com/ref-1.jpg',
+      'https://example.com/ref-2.jpg',
+    ]);
+    assert.strictEqual(params.first_frame_image, 'https://example.com/front.jpg');
+    assert.strictEqual(params.last_frame_image, 'https://example.com/back.jpg');
+    assert.strictEqual(params.character_reference_image, 'https://example.com/character.jpg');
+    assert.strictEqual(params.style_reference_image, 'https://example.com/style.jpg');
+    assert.strictEqual(params.character_reference_weight, 0.8);
+    assert.strictEqual(params.style_reference_weight, 0.4);
+    assert.strictEqual(params.enhance_prompt, true);
+  });
+
+  it('supports vidu_template_v2 with extra params', async () => {
+    const parsed = await captureJson(() =>
+      generateVideoCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'vidu_template_v2',
+          template: 'turn_into_zombie',
+          imageUrl: 'https://example.com/person.jpg',
+          prompt: 'dramatic transformation',
+          templateParams: '{"strength":2}',
+          dryRun: true,
+        }),
+      ),
+    );
+
+    const params = parsed.request.input[0].params;
+    assert.strictEqual(params.template, 'turn_into_zombie');
+    assert.deepStrictEqual(params.images, ['https://example.com/person.jpg']);
+    assert.deepStrictEqual(params.extra_params, { strength: 2 });
+  });
+
+  it('supports vidu_ad_one_click dry-run', async () => {
+    const parsed = await captureJson(() =>
+      generateVideoCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'vidu_ad_one_click',
+          imageUrls: ['https://example.com/product-1.jpg', 'https://example.com/product-2.jpg'],
+          prompt: 'premium product launch',
+          duration: 20,
+          aspectRatio: '9:16',
+          language: 'en',
+          creative: true,
+          dryRun: true,
+        }),
+      ),
+    );
+
+    const params = parsed.request.input[0].params;
+    assert.strictEqual(params.duration, 20);
+    assert.strictEqual(params.language, 'en');
+    assert.strictEqual(params.creative, true);
+  });
+
+  it('supports vidu_one_click_mv dry-run', async () => {
+    const parsed = await captureJson(() =>
+      generateVideoCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'vidu_one_click_mv',
+          imageUrl: 'https://example.com/model.jpg',
+          audioUrl: 'https://example.com/song.mp3',
+          prompt: 'soft stage lighting',
+          resolution: '1080p',
+          addSubtitle: true,
+          dryRun: true,
+        }),
+      ),
+    );
+
+    const params = parsed.request.input[0].params;
+    assert.strictEqual(params.audio_url, 'https://example.com/song.mp3');
+    assert.strictEqual(params.add_subtitle, true);
+    assert.strictEqual(params.resolution, '1080p');
+  });
+
+  it('supports vidu_trending_replicate dry-run', async () => {
+    const parsed = await captureJson(() =>
+      generateVideoCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'vidu_trending_replicate',
+          videoUrl: 'https://example.com/original.mp4',
+          imageUrls: ['https://example.com/product-1.jpg', 'https://example.com/product-2.jpg'],
+          prompt: 'keep the same pacing but swap products',
+          resolution: '720p',
+          removeAudio: true,
+          dryRun: true,
+        }),
+      ),
+    );
+
+    const params = parsed.request.input[0].params;
+    assert.strictEqual(params.video_url, 'https://example.com/original.mp4');
+    assert.strictEqual(params.remove_audio, true);
+    assert.strictEqual(params.resolution, '720p');
+  });
+
+  it('supports alibaba_wan27_t2v dry-run', async () => {
+    const parsed = await captureJson(() =>
+      generateVideoCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'alibaba_wan27_t2v',
+          prompt: 'a futuristic car launches into the sky',
+          resolution: '1080P',
+          aspectRatio: '16:9',
+          duration: 5,
+          negativePrompt: 'blurry',
+          watermark: true,
+          seed: 7,
+          dryRun: true,
+        }),
+      ),
+    );
+
+    const params = parsed.request.input[0].params;
+    assert.strictEqual(parsed.request.model, 'alibaba_wan27_t2v');
+    assert.strictEqual(params.input.prompt, 'a futuristic car launches into the sky');
+    assert.strictEqual(params.parameters.resolution, '1080P');
+    assert.strictEqual(params.parameters.ratio, '16:9');
+    assert.strictEqual(params.parameters.duration, 5);
+    assert.strictEqual(params.parameters.negative_prompt, 'blurry');
+    assert.strictEqual(params.parameters.watermark, true);
+    assert.strictEqual(params.parameters.seed, 7);
+  });
+
+  it('supports alibaba_wan27_i2v dry-run with optional tail, audio, and clip', async () => {
+    const parsed = await captureJson(() =>
+      generateVideoCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'alibaba_wan27_i2v',
+          imageUrl: 'https://example.com/first.jpg',
+          imageTailUrl: 'https://example.com/last.jpg',
+          audioUrl: 'https://example.com/music.mp3',
+          videoUrl: 'https://example.com/clip.mp4',
+          resolution: '720P',
+          duration: 5,
+          watermark: true,
+          dryRun: true,
+        }),
+      ),
+    );
+
+    const params = parsed.request.input[0].params;
+    assert.deepStrictEqual(params.input.media, [
+      { type: 'first_frame', url: 'https://example.com/first.jpg' },
+      { type: 'last_frame', url: 'https://example.com/last.jpg' },
+      { type: 'driving_audio', url: 'https://example.com/music.mp3' },
+      { type: 'first_clip', url: 'https://example.com/clip.mp4' },
+    ]);
+    assert.strictEqual(params.parameters.resolution, '720P');
+    assert.strictEqual(params.parameters.duration, 5);
+    assert.strictEqual(params.parameters.watermark, true);
+  });
+
+  it('supports alibaba_wan27_r2v dry-run with mixed media', async () => {
+    const parsed = await captureJson(() =>
+      generateVideoCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'alibaba_wan27_r2v',
+          prompt: 'convert it into a noir trailer',
+          imageUrl: 'https://example.com/first.jpg',
+          imageUrls: ['https://example.com/ref1.jpg', 'https://example.com/ref2.jpg'],
+          videoUrl: 'https://example.com/ref.mp4',
+          resolution: '1080P',
+          aspectRatio: '4:3',
+          duration: 6,
+          dryRun: true,
+        }),
+      ),
+    );
+
+    const params = parsed.request.input[0].params;
+    assert.deepStrictEqual(params.input.media, [
+      { type: 'first_frame', url: 'https://example.com/first.jpg' },
+      { type: 'reference_image', url: 'https://example.com/ref1.jpg' },
+      { type: 'reference_image', url: 'https://example.com/ref2.jpg' },
+      { type: 'reference_video', url: 'https://example.com/ref.mp4' },
+    ]);
+    assert.strictEqual(params.parameters.resolution, '1080P');
+    assert.strictEqual(params.parameters.ratio, '4:3');
+    assert.strictEqual(params.parameters.duration, 6);
+  });
+
+  it('supports alibaba_wan27_videoedit dry-run', async () => {
+    const parsed = await captureJson(() =>
+      generateVideoCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'alibaba_wan27_videoedit',
+          prompt: 'make it look like a retro commercial',
+          videoUrl: 'https://example.com/source.mp4',
+          imageUrl: 'https://example.com/style.jpg',
+          resolution: '720P',
+          aspectRatio: '9:16',
+          watermark: true,
+          dryRun: true,
+        }),
+      ),
+    );
+
+    const params = parsed.request.input[0].params;
+    assert.deepStrictEqual(params.input.media, [
+      { type: 'video', url: 'https://example.com/source.mp4' },
+      { type: 'reference_image', url: 'https://example.com/style.jpg' },
+    ]);
+    assert.strictEqual(params.parameters.resolution, '720P');
+    assert.strictEqual(params.parameters.ratio, '9:16');
+    assert.strictEqual(params.parameters.watermark, true);
+  });
+
+  it('supports alibaba_wanx26_i2v_flash dry-run', async () => {
+    const parsed = await captureJson(() =>
+      generateVideoCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'alibaba_wanx26_i2v_flash',
+          imageUrl: 'https://example.com/input.jpg',
+          resolution: '1080P',
+          duration: 5,
+          dryRun: true,
+        }),
+      ),
+    );
+
+    const params = parsed.request.input[0].params;
+    assert.strictEqual(parsed.request.model, 'alibaba_wanx26_i2v_flash');
+    assert.strictEqual(params.input.img_url, 'https://example.com/input.jpg');
+    assert.strictEqual(params.parameters.resolution, '1080P');
+    assert.strictEqual(params.parameters.duration, 5);
+  });
+
   it('supports kling_v2_6 dry-run with common Kling params', async () => {
     const parsed = await captureJson(() =>
       generateVideoCommand.execute(
@@ -709,6 +1153,26 @@ describe('generate video command', () => {
     }]);
   });
 
+  it('rejects invalid video-refer-type for kling_v3_omni_video', async () => {
+    await assert.rejects(
+      () => generateVideoCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'kling_v3_omni_video',
+          prompt: 'turn this into a glossy product ad',
+          videoUrl: 'https://example.com/ref.mp4',
+          videoReferType: 'unsupported',
+          dryRun: true,
+        }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('--video-refer-type'));
+        return true;
+      },
+    );
+  });
+
   it('requires aspect ratio for prompt-only kling_omni_video generation', async () => {
     await assert.rejects(
       () => generateVideoCommand.execute(
@@ -859,6 +1323,174 @@ describe('generate video command', () => {
     assert.strictEqual(params.input_url, 'https://example.com/input.mp4');
     assert.strictEqual(params.definition, '1080P');
     assert.strictEqual(params.short, 1);
+  });
+
+  it('supports pixverse_v5_i2v dry-run with legacy motion controls', async () => {
+    const parsed = await captureJson(() =>
+      generateVideoCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'pixverse_v5_i2v',
+          imageUrl: 'https://example.com/start.jpg',
+          imageUrls: ['https://example.com/ref.jpg'],
+          prompt: 'the subject starts walking',
+          resolution: '720p',
+          duration: 5,
+          motionMode: 'fast',
+          cameraMovement: 'zoom_in',
+          soundEffect: true,
+          soundEffectPrompt: 'city ambience',
+          lipSync: true,
+          ttsText: 'Welcome to SeaArt',
+          voiceId: 'speaker-1',
+          dryRun: true,
+        }),
+      ),
+    );
+
+    const params = parsed.request.input[0].params;
+    assert.strictEqual(params.img_id, 'https://example.com/start.jpg');
+    assert.deepStrictEqual(params.img_ids, [
+      'https://example.com/start.jpg',
+      'https://example.com/ref.jpg',
+    ]);
+    assert.strictEqual(params.motion_mode, 'fast');
+    assert.strictEqual(params.camera_movement, 'zoom_in');
+    assert.strictEqual(params.sound_effect_switch, true);
+    assert.strictEqual(params.sound_effect_content, 'city ambience');
+    assert.strictEqual(params.lip_sync_tts_switch, true);
+    assert.strictEqual(params.lip_sync_tts_content, 'Welcome to SeaArt');
+    assert.strictEqual(params.lip_sync_tts_speaker_id, 'speaker-1');
+  });
+
+  it('supports pixverse_v5_5_t2v dry-run with audio, multi-shot, and thinking', async () => {
+    const parsed = await captureJson(() =>
+      generateVideoCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'pixverse_v5_5_t2v',
+          prompt: 'a mech walks across the runway',
+          aspectRatio: '16:9',
+          resolution: '720p',
+          duration: 8,
+          audio: true,
+          multiShot: true,
+          thinkingType: 'auto',
+          soundEffectPrompt: 'metal footsteps',
+          ttsText: 'systems online',
+          voiceId: 'speaker-2',
+          dryRun: true,
+        }),
+      ),
+    );
+
+    const params = parsed.request.input[0].params;
+    assert.strictEqual(params.generate_audio_switch, true);
+    assert.strictEqual(params.generate_multi_clip_switch, true);
+    assert.strictEqual(params.thinking_type, 'auto');
+    assert.strictEqual(params.sound_effect_content, 'metal footsteps');
+    assert.strictEqual(params.lip_sync_tts_content, 'systems online');
+    assert.strictEqual(params.lip_sync_tts_speaker_id, 'speaker-2');
+  });
+
+  it('rejects --aspect-ratio for pixverse_v6_i2v', async () => {
+    await assert.rejects(
+      () => generateVideoCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'pixverse_v6_i2v',
+          imageUrl: 'https://example.com/start.jpg',
+          prompt: 'the subject turns around',
+          resolution: '720p',
+          aspectRatio: '16:9',
+          dryRun: true,
+        }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('--aspect-ratio'));
+        return true;
+      },
+    );
+  });
+
+  it('supports pixverse_v5_6_fusion dry-run', async () => {
+    const parsed = await captureJson(() =>
+      generateVideoCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'pixverse_v5_6_fusion',
+          prompt: '@hero runs through neon rain',
+          imageUrl: 'https://example.com/hero.jpg',
+          referenceNames: ['hero'],
+          referenceTypes: ['subject'],
+          aspectRatio: '16:9',
+          resolution: '720p',
+          duration: 5,
+          audio: true,
+          dryRun: true,
+        }),
+      ),
+    );
+
+    const params = parsed.request.input[0].params;
+    assert.strictEqual(params.model, 'v5.6');
+    assert.strictEqual(params.aspect_ratio, '16:9');
+    assert.strictEqual(params.generate_audio_switch, true);
+    assert.deepStrictEqual(params.image_references, [
+      {
+        type: 'subject',
+        image_url: 'https://example.com/hero.jpg',
+        ref_name: 'hero',
+      },
+    ]);
+  });
+
+  it('supports pixverse_v5_6_fusion prompt references with punctuation and regex characters', async () => {
+    const parsed = await captureJson(() =>
+      generateVideoCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'pixverse_v5_6_fusion',
+          prompt: '@hero.v2, runs through neon rain.',
+          imageUrl: 'https://example.com/hero.jpg',
+          referenceNames: ['hero.v2'],
+          referenceTypes: ['subject'],
+          aspectRatio: '16:9',
+          resolution: '720p',
+          duration: 5,
+          dryRun: true,
+        }),
+      ),
+    );
+
+    const params = parsed.request.input[0].params;
+    assert.deepStrictEqual(params.image_references, [
+      {
+        type: 'subject',
+        image_url: 'https://example.com/hero.jpg',
+        ref_name: 'hero.v2',
+      },
+    ]);
+  });
+
+  it('rejects pixverse-only flags for non-pixverse models', async () => {
+    await assert.rejects(
+      () => generateVideoCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'alibaba_wan27_t2v',
+          prompt: 'a futuristic city',
+          motionMode: 'fast',
+          dryRun: true,
+        }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('--motion-mode'));
+        return true;
+      },
+    );
   });
 
   it('requires --video-url for tencent_mps_super_resolution', async () => {

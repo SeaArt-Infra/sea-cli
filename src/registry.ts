@@ -56,6 +56,10 @@ class CommandRegistry {
     return commands;
   }
 
+  topLevelCommands(): string[] {
+    return Array.from(this.root.children.keys());
+  }
+
   resolve(commandPath: string[]): { command: Command; extra: string[] } {
     let node = this.root;
     const matched: string[] = [];

@@ -162,6 +162,51 @@ describe('generate image command', () => {
     assert.strictEqual(parsed.request.input[0].params.size, '2K');
   });
 
+  it('supports tripo3d_text_to_image dry-run', async () => {
+    const config = makeConfig({ dryRun: true });
+    const logs: string[] = [];
+    const orig = console.log;
+    console.log = (msg: string) => { logs.push(msg); };
+    try {
+      await generateImageCommand.execute(
+        config,
+        makeFlags({
+          prompt: 'stylized toy robot concept art',
+          model: 'tripo3d_text_to_image',
+          negativePrompt: 'low quality',
+          dryRun: true,
+        }),
+      );
+    } finally {
+      console.log = orig;
+    }
+    const parsed = JSON.parse(logs.join(''));
+    assert.strictEqual(parsed.request.model, 'tripo3d_text_to_image');
+    assert.deepStrictEqual(parsed.request.input[0].params, {
+      prompt: 'stylized toy robot concept art',
+      negative_prompt: 'low quality',
+    });
+  });
+
+  it('rejects image-url for tripo3d_text_to_image', async () => {
+    await assert.rejects(
+      () => generateImageCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          prompt: 'stylized toy robot concept art',
+          model: 'tripo3d_text_to_image',
+          imageUrl: 'https://example.com/ref.png',
+          dryRun: true,
+        }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('--image-url'));
+        return true;
+      },
+    );
+  });
+
   it('supports volces_seedream_3_0 dry-run', async () => {
     const config = makeConfig({ dryRun: true });
     const logs: string[] = [];
@@ -377,6 +422,62 @@ describe('generate image command', () => {
     assert.deepStrictEqual(params.watermark_info, { enabled: true });
     assert.deepStrictEqual(params.element_list, [{ element_id: 'el_1' }, { element_id: 'el_2' }]);
     assert.strictEqual(params.external_task_id, 'img-001');
+  });
+
+  it('supports alibaba_wan27_image dry-run with image references', async () => {
+    const config = makeConfig({ dryRun: true });
+    const logs: string[] = [];
+    const orig = console.log;
+    console.log = (msg: string) => { logs.push(msg); };
+    try {
+      await generateImageCommand.execute(
+        config,
+        makeFlags({
+          prompt: 'cinematic sports car poster',
+          model: 'alibaba_wan27_image',
+          imageUrl: 'https://example.com/ref1.jpg',
+          imageUrls: ['https://example.com/ref2.jpg'],
+          size: '2K',
+          n: 3,
+          watermark: true,
+          seed: 42,
+          dryRun: true,
+        }),
+      );
+    } finally {
+      console.log = orig;
+    }
+    const parsed = JSON.parse(logs.join(''));
+    const params = parsed.request.input[0].params;
+    assert.strictEqual(parsed.request.model, 'alibaba_wan27_image');
+    assert.deepStrictEqual(params.input.messages[0].content, [
+      { image: 'https://example.com/ref1.jpg' },
+      { image: 'https://example.com/ref2.jpg' },
+      { text: 'cinematic sports car poster' },
+    ]);
+    assert.strictEqual(params.parameters.size, '2K');
+    assert.strictEqual(params.parameters.n, 3);
+    assert.strictEqual(params.parameters.watermark, true);
+    assert.strictEqual(params.parameters.seed, 42);
+  });
+
+  it('rejects unsupported aspect ratio for alibaba_wan27_image', async () => {
+    await assert.rejects(
+      () => generateImageCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          prompt: 'cinematic sports car poster',
+          model: 'alibaba_wan27_image',
+          aspectRatio: '16:9',
+          dryRun: true,
+        }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('--aspect-ratio'));
+        return true;
+      },
+    );
   });
 
   it('supports tencent_image_creation_3 dry-run', async () => {

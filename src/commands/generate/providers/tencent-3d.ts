@@ -198,6 +198,24 @@ registerProvider({
   buildBody(model: string, prompt: string, flags: GlobalFlags): Record<string, unknown> {
     const params: Record<string, unknown> = collectPrimaryInput(model, prompt, flags);
 
+    assertNoFlag(model, flags.imageUrls, 'image-urls');
+    assertNoFlag(model, flags.modelVersion, 'model-version');
+    assertNoFlag(model, flags.modelSeed, 'model-seed');
+    assertNoFlag(model, flags.faceLimit, 'face-limit');
+    assertNoFlag(model, flags.texture, 'texture');
+    assertNoFlag(model, flags.pbr, 'pbr');
+    assertNoFlag(model, flags.textureSeed, 'texture-seed');
+    assertNoFlag(model, flags.textureAlignment, 'texture-alignment');
+    assertNoFlag(model, flags.textureQuality, 'texture-quality');
+    assertNoFlag(model, flags.autoSize, 'auto-size');
+    assertNoFlag(model, flags.style, 'style');
+    assertNoFlag(model, flags.orientation, 'orientation');
+    assertNoFlag(model, flags.quad, 'quad');
+    assertNoFlag(model, flags.compress, 'compress');
+    assertNoFlag(model, flags.smartLowPoly, 'smart-low-poly');
+    assertNoFlag(model, flags.generateParts, 'generate-parts');
+    assertNoFlag(model, flags.geometryQuality, 'geometry-quality');
+
     if (flags.enablePbr !== undefined) {
       params['enable_pbr'] = flags.enablePbr as boolean;
     }

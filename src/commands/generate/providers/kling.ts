@@ -82,6 +82,7 @@ const TENCENT_KLING_OMNI_VIDEO_MODELS = [
 ] as const;
 
 const T2V_SET = new Set<string>(T2V_MODELS);
+const VIDEO_REFER_TYPES = new Set(['feature', 'base']);
 
 function buildEnvelope(model: string, params: Record<string, unknown>): Record<string, unknown> {
   return {
@@ -103,6 +104,17 @@ function requireStringFlag(value: unknown, message: string): string {
 function requireNumberFlag(value: unknown, message: string): number {
   if (typeof value !== 'number' || Number.isNaN(value)) {
     throw new CLIError(message, ExitCode.USAGE);
+  }
+  return value;
+}
+
+function parseEnum(model: string, value: unknown, flagName: string, allowed: Set<string>): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string' || !allowed.has(value)) {
+    throw new CLIError(
+      `Model "${model}" requires --${flagName} to be one of: ${Array.from(allowed).join(', ')}.`,
+      ExitCode.USAGE,
+    );
   }
   return value;
 }
@@ -201,7 +213,7 @@ function buildOmniVideoParams(model: string, prompt: string, flags: GlobalFlags)
   const elementList = buildElementList(flags);
   const hasTypedFrameImages = typeof flags.imageUrl === 'string' || typeof flags.imageTailUrl === 'string';
   const videoUrl = typeof flags.videoUrl === 'string' && flags.videoUrl.length > 0 ? flags.videoUrl : undefined;
-  const videoReferType = (flags.videoReferType as string | undefined) ?? 'base';
+  const videoReferType = parseEnum(model, flags.videoReferType, 'video-refer-type', VIDEO_REFER_TYPES) ?? 'base';
 
   if (videoUrl && videoReferType !== 'feature' && hasTypedFrameImages) {
     throw new CLIError(

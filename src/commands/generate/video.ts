@@ -24,6 +24,32 @@ interface GenerationCreateResponse {
   error?: unknown;
 }
 
+const PIXVERSE_ONLY_FLAGS: Array<[string, string]> = [
+  ['motionMode', 'motion-mode'],
+  ['cameraMovement', 'camera-movement'],
+  ['templateId', 'template-id'],
+  ['soundEffect', 'sound-effect'],
+  ['soundEffectPrompt', 'sound-effect-prompt'],
+  ['lipSync', 'lip-sync'],
+  ['ttsText', 'tts-text'],
+  ['thinkingType', 'thinking-type'],
+  ['referenceNames', 'reference-names'],
+  ['referenceTypes', 'reference-types'],
+];
+
+function rejectProviderSpecificFlags(model: string, provider: string, flags: GlobalFlags): void {
+  if (provider === 'pixverse') return;
+
+  for (const [key, flagName] of PIXVERSE_ONLY_FLAGS) {
+    if (flags[key] !== undefined) {
+      throw new CLIError(
+        `Model "${model}" does not support --${flagName}.`,
+        ExitCode.USAGE,
+      );
+    }
+  }
+}
+
 export default defineCommand({
   name: 'generate video',
   description: 'Generate videos via Vidu, Kling, Alibaba, or other registered providers',
@@ -40,11 +66,29 @@ export default defineCommand({
     { flag: '--seed <n>',                  description: 'Random seed', type: 'number' },
     { flag: '--short <0|1>',               description: 'Tencent MPS short-video hint: 0 or 1', type: 'number' },
     { flag: '--size <size>',               description: 'Size string (Alibaba t2v), e.g. "1280x720"' },
+    { flag: '--motion-mode <mode>',        description: 'Motion mode when supported, e.g. "normal" or "fast" (PixVerse legacy models)' },
+    { flag: '--camera-movement <type>',    description: 'Camera movement when supported, e.g. "zoom_in" or "pan_left" (PixVerse legacy models)' },
+    { flag: '--template-id <id>',          description: 'Template ID when supported (PixVerse)', type: 'number' },
     { flag: '--fps <n>',                   description: 'Video frames per second', type: 'number' },
     { flag: '--frames <n>',                description: 'Video frame count (Volces SeeDance Pro Fast)', type: 'number' },
     { flag: '--service-tier <tier>',       description: 'Service tier, e.g. "default" or "flex" (Volces)' },
     { flag: '--expires-after <sec>',       description: 'Task expiration timeout in seconds (Volces)', type: 'number' },
+    { flag: '--style <style>',             description: 'Style preset when supported (Vidu Q1: general or anime)' },
+    { flag: '--payload <text>',            description: 'Opaque payload passthrough when supported (Vidu)' },
+    { flag: '--callback-url <url>',        description: 'Callback URL when supported (Vidu)' },
+    { flag: '--off-peak',                  description: 'Enable off-peak queueing when supported (Vidu)', type: 'boolean' },
+    { flag: '--recommend-prompt',          description: 'Use provider-generated prompt recommendation when supported (Vidu)', type: 'boolean' },
+    { flag: '--enhance-prompt',            description: 'Enable prompt enhancement when supported (Vidu Q3 mix reference)', type: 'boolean' },
+    { flag: '--template <name>',           description: 'Template name when supported (Vidu templates)' },
+    { flag: '--template-params <json>',    description: 'JSON object for template-specific extra parameters (Vidu templates)' },
+    { flag: '--language <lang>',           description: 'Language when supported, e.g. zh or en (Vidu ad one-click)' },
+    { flag: '--creative',                  description: 'Enable creative mode when supported (Vidu ad one-click)', type: 'boolean' },
+    { flag: '--add-subtitle',              description: 'Add subtitles when supported (Vidu one-click MV)', type: 'boolean' },
+    { flag: '--remove-audio',              description: 'Remove original video audio when supported (Vidu trending replicate)', type: 'boolean' },
     { flag: '--watermark',                 description: 'Enable watermark output when supported', type: 'boolean' },
+    { flag: '--watermark-position <n>',    description: 'Watermark position when supported: 1-4 (Vidu)', type: 'number' },
+    { flag: '--watermark-url <url>',       description: 'Watermark image URL when supported (Vidu)' },
+    { flag: '--meta-data <json>',          description: 'Metadata JSON string when supported (Vidu)' },
     { flag: '--external-task-id <id>',     description: 'External task ID when supported by the upstream provider' },
     { flag: '--element-ids <id>',          description: 'Reference element IDs (repeat flag, Kling omni models)', type: 'array' },
     { flag: '--effect-scene <scene>',      description: 'Effect scene name for Kling video effects models' },
@@ -59,6 +103,10 @@ export default defineCommand({
     { flag: '--image-url <url>',           description: 'First-frame image URL (i2v)' },
     { flag: '--image-tail-url <url>',      description: 'Last-frame image URL (kling i2v)' },
     { flag: '--image-urls <url>',          description: 'Multiple input image URLs (repeat flag)', type: 'array' },
+    { flag: '--character-reference-url <url>', description: 'Character reference image URL when supported (Vidu Q3 mix reference)' },
+    { flag: '--style-reference-url <url>', description: 'Style reference image URL when supported (Vidu Q3 mix reference)' },
+    { flag: '--character-reference-weight <n>', description: 'Character reference weight [0,1] when supported (Vidu Q3 mix reference)', type: 'number' },
+    { flag: '--style-reference-weight <n>', description: 'Style reference weight [0,1] when supported (Vidu Q3 mix reference)', type: 'number' },
     { flag: '--reference-urls <url>',      description: 'Reference file URLs (repeat flag, Alibaba reference)', type: 'array' },
     { flag: '--video-url <url>',           description: 'Input or reference video URL when supported' },
     { flag: '--video-id <id>',             description: 'Upstream video asset or task ID when supported' },
@@ -73,6 +121,7 @@ export default defineCommand({
     { flag: '--cfg-scale <n>',             description: 'CFG / guidance scale (Kling)', type: 'number' },
     { flag: '--video-quality <mode>',      description: 'Video quality mode when supported, e.g. "normal"/"high" (Volces) or provider-specific quality values' },
     { flag: '--pe-fast-mode',              description: 'Enable fast mode (Volces avatar v1.5)', type: 'boolean' },
+    { flag: '--thinking-type <type>',      description: 'Reasoning mode when supported, e.g. "enabled", "disabled", or "auto" (PixVerse)' },
     // Audio
     { flag: '--audio',                     description: 'Enable audio output', type: 'boolean' },
     { flag: '--audio-id <id>',             description: 'Upstream audio/voice asset ID when supported' },
@@ -81,10 +130,16 @@ export default defineCommand({
     { flag: '--voice-speed <n>',           description: 'Voice speed when supported', type: 'number' },
     { flag: '--bgm',                       description: 'Add background music (Vidu)', type: 'boolean' },
     { flag: '--sound <on|off>',            description: 'Audio switch (Kling)' },
+    { flag: '--sound-effect',              description: 'Enable sound effects when supported (PixVerse)', type: 'boolean' },
+    { flag: '--sound-effect-prompt <text>', description: 'Sound effect description when supported (PixVerse)' },
+    { flag: '--lip-sync',                  description: 'Enable lip sync when supported (PixVerse)', type: 'boolean' },
+    { flag: '--tts-text <text>',           description: 'Lip-sync TTS text when supported (PixVerse)' },
     { flag: '--audio-url <url>',           description: 'Audio URL when supported (Alibaba t2v, Kling avatar, etc.)' },
     { flag: '--sounds <url>',              description: 'Reference audio URLs (repeat flag, Vidu reference)', type: 'array' },
     { flag: '--bitrate <n>',               description: 'Target bitrate when supported', type: 'number' },
     { flag: '--extension-type <type>',     description: 'Video extension direction when supported: forward/backward/both' },
+    { flag: '--reference-names <name>',    description: 'Reference names for repeat image inputs when supported (repeat flag, PixVerse Fusion)', type: 'array' },
+    { flag: '--reference-types <type>',    description: 'Reference types for repeat image inputs when supported: subject or background (repeat flag, PixVerse Fusion)', type: 'array' },
     // Output
     { flag: '--out-dir <dir>',             description: 'Download generated files to this directory' },
     { flag: '--out-prefix <prefix>',       description: 'Filename prefix for downloads (default: video)' },
@@ -95,6 +150,11 @@ export default defineCommand({
     'sac generate video --list-models --provider vidu',
     'sac generate video --prompt "A sunset timelapse" --model vidu_q3_pro',
     'sac generate video --prompt "Animate this photo" --model vidu_q3_pro_i2v --image-url https://example.com/photo.jpg',
+    'sac generate video --model vidu_q3_pro_start_end --image-url https://example.com/start.jpg --image-tail-url https://example.com/end.jpg --duration 5',
+    'sac generate video --model vidu_template_v2 --template turn_into_zombie --image-url https://example.com/person.jpg',
+    'sac generate video --model vidu_one_click_mv --image-urls https://example.com/model.jpg --audio-url https://example.com/song.mp3 --add-subtitle',
+    'sac generate video --prompt "a futuristic skyline at dusk" --model alibaba_wan27_t2v --resolution 1080P --aspect-ratio 16:9',
+    'sac generate video --model alibaba_wan27_i2v --image-url https://example.com/photo.jpg --prompt "gentle cinematic movement"',
     'sac generate video --prompt "Ocean waves" --model kling_v3 --duration 5 --aspect-ratio 16:9',
     'sac generate video --prompt "Make it move" --model kling_v3_i2v --image-url https://example.com/photo.jpg',
     'sac generate video --model kling_avatar --image-url https://example.com/avatar.png --audio-url https://example.com/voice.mp3',
@@ -107,6 +167,9 @@ export default defineCommand({
     'sac generate video --prompt "A fox in snow" --model volces_seedance_3_0 --resolution 720p',
     'sac generate video --model volces_seedance_30_i2v --image-url https://example.com/first-frame.jpg --prompt "gentle camera move"',
     'sac generate video --model volces_jimeng_dream_actor_m2 --image-url https://example.com/portrait.png --video-url https://example.com/template.mp4',
+    'sac generate video --prompt "a robot walks into frame" --model pixverse_v6_t2v --aspect-ratio 16:9 --resolution 720p --audio',
+    'sac generate video --model pixverse_v5_i2v --image-url https://example.com/photo.jpg --motion-mode fast --camera-movement zoom_in',
+    'sac generate video --model pixverse_v5_6_fusion --prompt "@hero runs through the city" --image-url https://example.com/hero.jpg --reference-names hero --reference-types subject --aspect-ratio 16:9',
   ],
   async run(config: Config, flags: GlobalFlags) {
     const format = detectOutputFormat(config.output);
@@ -146,6 +209,8 @@ export default defineCommand({
         ExitCode.USAGE,
       );
     }
+
+    rejectProviderSpecificFlags(model!, providerDef.provider, flags);
 
     const requiresPrompt = providerDef.requiresPrompt ? providerDef.requiresPrompt(model!) : true;
 

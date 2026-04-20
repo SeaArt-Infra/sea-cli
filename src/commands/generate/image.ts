@@ -78,6 +78,7 @@ export default defineCommand({
     'sac generate image --prompt "Portrait" --model sdxl --width 1024 --height 1024',
     'sac generate image --prompt "A cat in space" --model volces_seedream_5',
     'sac generate image --prompt "futuristic product photo" --model kling_v3_image --aspect-ratio 1:1',
+    'sac generate image --prompt "futuristic product photo" --model alibaba_wan27_image --size 2K',
     'sac generate image --prompt "国风山水画" --model tencent_image_creation_3 --resolution 1024:1024 --logo-add 1 --revise 1',
     'sac generate image --prompt "a cat" --model volces_jimeng_3_1 --width 1664 --height 936',
     'sac generate image --prompt "make it anime" --model volces_seededit_3_0 --image-url https://example.com/img.jpg',

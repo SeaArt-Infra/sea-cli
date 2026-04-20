@@ -27,6 +27,14 @@ function buildContent(prompt: string, imageUrl: string): Record<string, unknown>
   ];
 }
 
+function assertUnsupported(model: string, value: unknown, flagName: string): void {
+  if (value === undefined) return;
+  throw new CLIError(
+    `Model "${model}" does not support --${flagName}.`,
+    ExitCode.USAGE,
+  );
+}
+
 registerProvider({
   provider: 'volces',
   category: '3d',
@@ -43,6 +51,31 @@ registerProvider({
       flags.imageUrl,
       `Model "${model}" requires --image-url.`,
     );
+
+    assertUnsupported(model, flags.imageUrls, 'image-urls');
+    assertUnsupported(model, flags.imageBase64, 'image-base64');
+    assertUnsupported(model, flags.multiViewImages, 'multi-view-image');
+    assertUnsupported(model, flags.resultFormat, 'result-format');
+    assertUnsupported(model, flags.enablePbr, 'enable-pbr');
+    assertUnsupported(model, flags.faceCount, 'face-count');
+    assertUnsupported(model, flags.generateType, 'generate-type');
+    assertUnsupported(model, flags.polygonType, 'polygon-type');
+    assertUnsupported(model, flags.modelVersion, 'model-version');
+    assertUnsupported(model, flags.modelSeed, 'model-seed');
+    assertUnsupported(model, flags.faceLimit, 'face-limit');
+    assertUnsupported(model, flags.texture, 'texture');
+    assertUnsupported(model, flags.pbr, 'pbr');
+    assertUnsupported(model, flags.textureSeed, 'texture-seed');
+    assertUnsupported(model, flags.textureAlignment, 'texture-alignment');
+    assertUnsupported(model, flags.textureQuality, 'texture-quality');
+    assertUnsupported(model, flags.autoSize, 'auto-size');
+    assertUnsupported(model, flags.style, 'style');
+    assertUnsupported(model, flags.orientation, 'orientation');
+    assertUnsupported(model, flags.quad, 'quad');
+    assertUnsupported(model, flags.compress, 'compress');
+    assertUnsupported(model, flags.smartLowPoly, 'smart-low-poly');
+    assertUnsupported(model, flags.generateParts, 'generate-parts');
+    assertUnsupported(model, flags.geometryQuality, 'geometry-quality');
 
     return {
       model,

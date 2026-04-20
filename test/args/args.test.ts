@@ -30,7 +30,12 @@ describe('scanCommandPath', () => {
   });
 
   it('does not swallow the command path after an unknown long flag', () => {
-    const path = scanCommandPath(['--bogus', 'generate', 'image'], GLOBAL_OPTIONS);
+    const path = scanCommandPath(['--bogus', 'generate', 'image'], GLOBAL_OPTIONS, ['generate']);
+    assert.deepStrictEqual(path, ['generate', 'image']);
+  });
+
+  it('skips the detached value of an unknown long flag before the command path', () => {
+    const path = scanCommandPath(['--bogus', 'value', 'generate', 'image'], GLOBAL_OPTIONS, ['generate']);
     assert.deepStrictEqual(path, ['generate', 'image']);
   });
 });

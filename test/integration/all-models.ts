@@ -68,6 +68,7 @@ const CASES: Case[] = [
   { model: 'volces_jimeng_i2i_3_0',  flags: { prompt: 'anime style', imageUrl: TEST_IMAGE } },
 
   // Alibaba image
+  { model: 'alibaba_wan27_image', flags: { prompt: 'a futuristic car in space, photorealistic' } },
   { model: 'alibaba_wan27_image_pro', flags: { prompt: 'a futuristic car in space, photorealistic' } },
 
   // Kling image
@@ -80,6 +81,8 @@ const CASES: Case[] = [
 
   // Tencent image
   { model: 'tencent_image_creation_3', flags: { prompt: '科幻概念跑车海报', resolution: '1024:1024', logoAdd: 1, revise: 1 } },
+  // Tripo3D image
+  { model: 'tripo3d_text_to_image', flags: { prompt: 'stylized toy car concept art', negativePrompt: 'blurry' } },
 
   // ── 视频 ──────────────────────────────────────────────────────────────────
 
@@ -127,11 +130,40 @@ const CASES: Case[] = [
   { model: 'tencent_mps_super_resolution', flags: { videoUrl: 'https://example.com/input.mp4', resolution: '1080P', short: 1 }, skip: 'needs stable public input video asset' },
 
   // Alibaba video T2V
+  { model: 'alibaba_wan27_t2v',  flags: { prompt: 'a futuristic sci-fi race car speeding across Mars', resolution: '1080P', aspectRatio: '16:9' } },
   { model: 'alibaba_wanx26_t2v',  flags: { prompt: 'a futuristic sci-fi race car speeding across Mars' } },
   // Alibaba video I2V
+  { model: 'alibaba_wan27_i2v',  flags: { prompt: 'the car starts moving', imageUrl: TEST_IMAGE, resolution: '720P' } },
   { model: 'alibaba_wanx26_i2v',  flags: { prompt: 'the car starts moving', imageUrl: TEST_IMAGE, resolution: '720P' } },
+  { model: 'alibaba_wanx26_i2v_flash',  flags: { prompt: 'the car starts moving', imageUrl: TEST_IMAGE, resolution: '720P' } },
   // Alibaba reference (needs publicly accessible URL; Alibaba CDN image for reliable download)
+  { model: 'alibaba_wan27_r2v', flags: { prompt: 'sci-fi car cinematic commercial', imageUrls: ['https://cdn.translate.alibaba.com/r/wanx-demo-1.png'], videoUrl: 'https://example.com/ref.mp4' }, skip: 'needs stable public reference video asset' },
   { model: 'alibaba_wanx26_reference', flags: { prompt: 'sci-fi car cinematic commercial', referenceUrls: ['https://cdn.translate.alibaba.com/r/wanx-demo-1.png'] } },
+  { model: 'alibaba_wan27_videoedit', flags: { prompt: 'restyle the car video as a retro ad', videoUrl: 'https://example.com/input.mp4', imageUrl: TEST_IMAGE }, skip: 'needs stable public input video asset' },
+
+  // PixVerse video
+  { model: 'pixverse_v3_5_t2v', flags: { prompt: 'a sci-fi car emerges from fog', aspectRatio: '16:9', resolution: '720p', duration: 5 } },
+  { model: 'pixverse_v4_t2v', flags: { prompt: 'a sci-fi car emerges from fog', aspectRatio: '16:9', resolution: '720p', duration: 5 } },
+  { model: 'pixverse_v4_5_t2v', flags: { prompt: 'a sci-fi car emerges from fog', aspectRatio: '16:9', resolution: '720p', duration: 5 } },
+  { model: 'pixverse_v5_t2v', flags: { prompt: 'a sci-fi car emerges from fog', aspectRatio: '16:9', resolution: '720p', duration: 5 } },
+  { model: 'pixverse_v5_5_t2v', flags: { prompt: 'a sci-fi car emerges from fog', aspectRatio: '16:9', resolution: '720p', duration: 5, audio: true } },
+  { model: 'pixverse_v5_6_t2v', flags: { prompt: 'a sci-fi car emerges from fog', aspectRatio: '16:9', resolution: '720p', duration: 5, audio: true, thinkingType: 'auto' } },
+  { model: 'pixverse_v6_t2v', flags: { prompt: 'a sci-fi car emerges from fog', aspectRatio: '16:9', resolution: '720p', duration: 5, audio: true, multiShot: true } },
+  { model: 'pixverse_v3_5_i2v', flags: { prompt: 'the car accelerates', imageUrl: TEST_IMAGE, resolution: '720p', duration: 5 } },
+  { model: 'pixverse_v4_i2v', flags: { prompt: 'the car accelerates', imageUrl: TEST_IMAGE, resolution: '720p', duration: 5 } },
+  { model: 'pixverse_v4_5_i2v', flags: { prompt: 'the car accelerates', imageUrl: TEST_IMAGE, resolution: '720p', duration: 5 } },
+  { model: 'pixverse_v5_i2v', flags: { prompt: 'the car accelerates', imageUrl: TEST_IMAGE, resolution: '720p', duration: 5 } },
+  { model: 'pixverse_v5_5_i2v', flags: { prompt: 'the car accelerates', imageUrl: TEST_IMAGE, resolution: '720p', duration: 5, audio: true } },
+  { model: 'pixverse_v5_6_i2v', flags: { prompt: 'the car accelerates', imageUrl: TEST_IMAGE, resolution: '720p', duration: 5, audio: true, thinkingType: 'auto' } },
+  { model: 'pixverse_v6_i2v', flags: { prompt: 'the car accelerates', imageUrl: TEST_IMAGE, resolution: '720p', duration: 5, audio: true, multiShot: true } },
+  { model: 'pixverse_v35_transition', flags: { prompt: 'smooth morph between shots', imageUrl: TEST_IMAGE, imageTailUrl: TEST_IMAGE, resolution: '720p', duration: 5 } },
+  { model: 'pixverse_v4_transition', flags: { prompt: 'smooth morph between shots', imageUrl: TEST_IMAGE, imageTailUrl: TEST_IMAGE, resolution: '720p', duration: 5 } },
+  { model: 'pixverse_v45_transition', flags: { prompt: 'smooth morph between shots', imageUrl: TEST_IMAGE, imageTailUrl: TEST_IMAGE, resolution: '720p', duration: 5 } },
+  { model: 'pixverse_v5_transition', flags: { prompt: 'smooth morph between shots', imageUrl: TEST_IMAGE, imageTailUrl: TEST_IMAGE, resolution: '720p', duration: 5 } },
+  { model: 'pixverse_v5_5_transition', flags: { prompt: 'smooth morph between shots', imageUrl: TEST_IMAGE, imageTailUrl: TEST_IMAGE, resolution: '720p', duration: 5, audio: true } },
+  { model: 'pixverse_v5_6_transition', flags: { prompt: 'smooth morph between shots', imageUrl: TEST_IMAGE, imageTailUrl: TEST_IMAGE, resolution: '720p', duration: 5, audio: true, thinkingType: 'auto' } },
+  { model: 'pixverse_v6_transition', flags: { prompt: 'smooth morph between shots', imageUrl: TEST_IMAGE, imageTailUrl: TEST_IMAGE, resolution: '720p', duration: 5, audio: true } },
+  { model: 'pixverse_v5_6_fusion', flags: { prompt: '@hero races through neon streets', imageUrl: TEST_IMAGE, referenceNames: ['hero'], referenceTypes: ['subject'], aspectRatio: '16:9', resolution: '720p', duration: 5, audio: true } },
 
   // ── 3D ────────────────────────────────────────────────────────────────────
 
@@ -139,6 +171,9 @@ const CASES: Case[] = [
   { model: 'tencent_hunyuan_3d',       flags: { prompt: 'a sci-fi toy car collectible', resultFormat: 'GLB' } },
   { model: 'tencent_hunyuan_3d_pro',   flags: { prompt: 'a sci-fi toy car collectible', faceCount: 80000, generateType: 'Normal', polygonType: 'triangle' } },
   { model: 'tencent_hunyuan_3d_rapid', flags: { prompt: 'a sci-fi toy car collectible', resultFormat: 'GLB' } },
+  { model: 'tripo3d_image_to_model',   flags: { imageUrl: TEST_IMAGE, texture: 1, pbr: 1 } },
+  { model: 'tripo3d_multiview_to_model', flags: { imageUrls: [TEST_IMAGE, TEST_IMAGE, TEST_IMAGE, TEST_IMAGE], texture: 0, pbr: 0, quad: 0, generateParts: 1 } },
+  { model: 'tripo3d_text_to_model',    flags: { prompt: 'a sci-fi toy car collectible', style: 'low_poly', orientation: 'front' } },
 
   // ── 音频 ──────────────────────────────────────────────────────────────────
 
