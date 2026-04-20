@@ -51,6 +51,14 @@ export default defineCommand({
     { flag: '--image-url <url>',           description: 'Input image URL (i2i / reference)' },
     { flag: '--image-urls <url>',          description: 'Multiple input image URLs (repeat flag)', type: 'array' },
     { flag: '--scale <n>',                 description: 'Edit strength [0,1] (Volces edit models)', type: 'number' },
+    { flag: '--template-id <id>',          description: 'Template ID for Volces style/template image models' },
+    { flag: '--req-key <key>',             description: 'Volces style preset key for req_key-driven models' },
+    { flag: '--sub-req-key <key>',         description: 'Volces sub-style key paired with --req-key' },
+    { flag: '--ref-type <type>',           description: 'Reference type for each Volces multi-IP input image (repeat flag)', type: 'array' },
+    { flag: '--gpen <n>',                  description: 'Portrait enhancement strength for volces_seededit_portrait', type: 'number' },
+    { flag: '--skin <n>',                  description: 'Portrait beautify strength for volces_seededit_portrait', type: 'number' },
+    { flag: '--skin-unifi <n>',            description: 'Portrait skin-evening strength for volces_seededit_portrait', type: 'number' },
+    { flag: '--gen-mode <mode>',           description: 'Portrait generation mode for volces_seededit_portrait' },
     // Output
     { flag: '--out-dir <dir>',             description: 'Download generated files to this directory' },
     { flag: '--out-prefix <prefix>',       description: 'Filename prefix for downloads (default: image)' },
@@ -85,17 +93,6 @@ export default defineCommand({
       return;
     }
 
-    let prompt = flags.prompt as string | undefined;
-    if (!prompt) {
-      if (isInteractive({ nonInteractive: config.nonInteractive })) {
-        const hint = await promptText({ message: 'Enter your image prompt:' });
-        if (!hint) { process.stderr.write('Cancelled.\n'); process.exit(1); }
-        prompt = hint;
-      } else {
-        failIfMissing('prompt', 'sac generate image --prompt <text>');
-      }
-    }
-
     const DEFAULT_MODEL = 'sdxl';
     const model = (flags.model as string) || config.defaultImageModel || DEFAULT_MODEL;
 
@@ -114,7 +111,20 @@ export default defineCommand({
       );
     }
 
-    const body = providerDef.buildBody(model, prompt!, flags);
+    const requiresPrompt = providerDef.requiresPrompt ? providerDef.requiresPrompt(model) : true;
+
+    let prompt = flags.prompt as string | undefined;
+    if (!prompt && requiresPrompt) {
+      if (isInteractive({ nonInteractive: config.nonInteractive })) {
+        const hint = await promptText({ message: 'Enter your image prompt:' });
+        if (!hint) { process.stderr.write('Cancelled.\n'); process.exit(1); }
+        prompt = hint;
+      } else {
+        failIfMissing('prompt', 'sac generate image --prompt <text>');
+      }
+    }
+
+    const body = providerDef.buildBody(model, prompt ?? '', flags);
 
     if (config.dryRun) {
       console.log(formatOutput({ request: body }, format));

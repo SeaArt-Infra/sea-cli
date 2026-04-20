@@ -100,7 +100,7 @@ sac generate image --list-models --provider volces     # Filter by provider
 
 **SeaArt models** (`--model <id>`): `sdxl` (default), `z_image`, `z_image_turbo`
 
-**Volces models**: `volces_seedream_5`, `volces_seedream_4_5`, `volces_jimeng_3_1`, `volces_jimeng_3_0`, `volces_seededit_3_0`, `volces_jimeng_i2i_3_0`
+**Volces models**: `volces_seedream_5`, `volces_seedream_4_5`, `volces_seedream_4_0`, `volces_seedream_3_0`, `volces_seedream_4_5_multi_blend`, `volces_jimeng_3_1`, `volces_jimeng_3_0`, `volces_jimeng_i2i_3_0`, `volces_jimeng_tilesr`, `volces_seededit_3_0`, `volces_seededit_3_0_i2i`, `volces_seededit_single_ip`, `volces_seededit_multi_ip`, `volces_seededit_multi_style`, `volces_seededit_3d_style`, `volces_seededit_portrait`
 
 **Alibaba models**: `alibaba_wan27_image_pro`
 
@@ -109,7 +109,7 @@ sac generate image --list-models --provider volces     # Filter by provider
 ### generate video
 
 ```bash
-sac generate video --prompt "text" --model <id>
+sac generate video --model <id> [--prompt "text"]
 sac generate video --prompt "text" --model vidu_q3_pro --async
 sac generate video --prompt "text" --model kling_v3 --aspect-ratio 16:9
 # Image-to-video (requires --image-url)
@@ -118,6 +118,13 @@ sac generate video --prompt "car drives away" --model kling_v3_i2v --image-url h
 sac generate video --prompt "cinematic shot" --model vidu_q3_reference --image-urls https://example.com/img.webp
 # Alibaba reference video (reference_urls must be publicly accessible from China)
 sac generate video --prompt "commercial" --model alibaba_wanx26_reference --reference-urls https://example.com/img.jpg
+# Volces SeeDance text-to-video
+sac generate video --prompt "a fox in snow" --model volces_seedance_3_0 --resolution 720p
+# Volces image-to-video
+sac generate video --model volces_seedance_30_i2v --image-url https://example.com/first.jpg --prompt "slow camera push"
+# Volces actor / avatar video
+sac generate video --model volces_jimeng_dream_actor_m2 --image-url https://example.com/actor.png --video-url https://example.com/template.mp4
+sac generate video --model volces_realman_avatar_picture_omni_v15 --image-url https://example.com/avatar.png --audio-url https://example.com/voice.mp3
 ```
 
 **Vidu models**: `vidu_q3_pro` (t2v), `vidu_q3_pro_i2v` (i2v, requires `--image-url`), `vidu_q3_reference` (reference, requires `--image-urls`)
@@ -126,7 +133,15 @@ sac generate video --prompt "commercial" --model alibaba_wanx26_reference --refe
 
 **Alibaba Wanx models**: `alibaba_wanx26_t2v` (t2v), `alibaba_wanx26_i2v` (i2v, requires `--image-url`, supports `--resolution 720P/1080P`), `alibaba_wanx26_reference` (reference, requires `--reference-urls`)
 
-Key flags for video: `--duration <s>`, `--size <WxH>`, `--aspect-ratio <ratio>`, `--resolution <preset>`, `--seed <n>`, `--audio` (enable AI audio), `--audio-url <url>` (background music), `--shot-type <type>` (Wanx t2v only)
+**Volces models**:
+- `volces_seedance_1_5_pro`, `volces_seedance_2_0`, `volces_seedance_2_0_fast`, `volces_seedance_3_0`, `volces_seedance_3_0_pro`, `volces_seedance_30_i2v`, `volces_seedance_pro_fast`
+- `volces_draft_video`
+- `volces_jimeng_dream_actor_m1`, `volces_jimeng_dream_actor_m2`
+- `volces_realman_avatar_picture_omni_v2`, `volces_realman_avatar_picture_omni_v15`, `volces_realman_avatar_imitator_v2v`
+
+Volces prompt rules depend on the model. `volces_seedance_3_0` requires `--prompt`; actor/avatar and draft models usually require media input instead.
+
+Key flags for video: `--duration <s>`, `--size <WxH>`, `--aspect-ratio <ratio>`, `--resolution <preset>`, `--seed <n>`, `--fps <n>`, `--frames <n>`, `--image-url <url>`, `--image-tail-url <url>`, `--image-urls <url>`, `--video-url <url>`, `--audio-url <url>`, `--service-tier <tier>`, `--draft-task-id <id>`, `--mask-urls <url>`, `--audio` (enable AI audio), `--shot-type <type>` (Wanx t2v only)
 
 ### generate audio
 
@@ -137,6 +152,15 @@ sac generate audio --prompt "pop anthem" --model mureka_song_generator --lyrics 
 ```
 
 **Models**: `lyria_3_pro_preview` (music generation from prompt), `mureka_song_generator` (song with lyrics, requires `--lyrics`)
+
+### generate 3d
+
+```bash
+sac generate 3d --model volces_seed3d --prompt "a stylized ceramic cat figurine" --image-url https://example.com/cat.png
+sac generate 3d --list-models
+```
+
+**Volces models**: `volces_seed3d` (image + prompt to 3D, requires `--prompt` and `--image-url`)
 
 ### generate task
 

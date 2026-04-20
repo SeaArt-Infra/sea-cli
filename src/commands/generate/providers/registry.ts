@@ -17,6 +17,8 @@ import './nano';
 import './vidu';
 import './kling';
 import './audio';
+import './volces-video';
+import './volces-3d';
 
 export type { ProviderDef, ModelCategory } from './store';
 export { registerProvider } from './store';
@@ -53,4 +55,3 @@ export function modelsByProvider(category?: ModelCategory): Map<string, string[]
   }
   return out;
 }
-

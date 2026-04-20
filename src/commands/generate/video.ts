@@ -27,9 +27,9 @@ interface GenerationCreateResponse {
 export default defineCommand({
   name: 'generate video',
   description: 'Generate videos via Vidu, Kling, Alibaba, or other registered providers',
-  usage: 'sac generate video --prompt <text> --model <model> [flags]',
+  usage: 'sac generate video --model <model> [--prompt <text>] [flags]',
   options: [
-    { flag: '--prompt <text>',             description: 'Video description (required)', required: true },
+    { flag: '--prompt <text>',             description: 'Video description (required for prompt-driven models)', required: true },
     { flag: '--model <model>',             description: 'Model ID. Run with --list-models to see all options.', required: true },
     { flag: '--list-models',               description: 'List all available video models grouped by provider', type: 'boolean' },
     { flag: '--provider <name>',           description: 'Filter --list-models output by provider name' },
@@ -39,11 +39,22 @@ export default defineCommand({
     { flag: '--resolution <res>',          description: 'Resolution preset, e.g. "720p", "1080p", "1K", "2K"' },
     { flag: '--seed <n>',                  description: 'Random seed', type: 'number' },
     { flag: '--size <size>',               description: 'Size string (Alibaba t2v), e.g. "1280x720"' },
+    { flag: '--fps <n>',                   description: 'Video frames per second', type: 'number' },
+    { flag: '--frames <n>',                description: 'Video frame count (Volces SeeDance Pro Fast)', type: 'number' },
+    { flag: '--service-tier <tier>',       description: 'Service tier, e.g. "default" or "flex" (Volces)' },
+    { flag: '--expires-after <sec>',       description: 'Task expiration timeout in seconds (Volces)', type: 'number' },
+    { flag: '--watermark',                 description: 'Enable watermark output when supported', type: 'boolean' },
+    { flag: '--camera-fixed',              description: 'Fix camera movement when supported', type: 'boolean' },
+    { flag: '--return-last-frame',         description: 'Return last frame image when supported', type: 'boolean' },
+    { flag: '--draft',                     description: 'Enable draft mode when supported', type: 'boolean' },
     // Input images
     { flag: '--image-url <url>',           description: 'First-frame image URL (i2v)' },
     { flag: '--image-tail-url <url>',      description: 'Last-frame image URL (kling i2v)' },
     { flag: '--image-urls <url>',          description: 'Multiple input image URLs (repeat flag)', type: 'array' },
     { flag: '--reference-urls <url>',      description: 'Reference file URLs (repeat flag, Alibaba reference)', type: 'array' },
+    { flag: '--video-url <url>',           description: 'Input or reference video URL when supported' },
+    { flag: '--draft-task-id <id>',        description: 'Draft task ID for volces_draft_video' },
+    { flag: '--mask-urls <url>',           description: 'Mask image URLs (repeat flag, Volces avatar v1.5)', type: 'array' },
     // Motion / quality
     { flag: '--movement-amplitude <val>',  description: 'Motion amount: auto/small/medium/large (Vidu)' },
     { flag: '--mode <mode>',               description: 'Generation mode, e.g. "pro", "std" (Kling)' },
@@ -51,12 +62,15 @@ export default defineCommand({
     { flag: '--multi-shot',                description: 'Enable multi-scene video (Kling t2v and i2v)', type: 'boolean' },
     { flag: '--negative-prompt <text>',    description: 'Negative prompt (Kling)' },
     { flag: '--cfg-scale <n>',             description: 'CFG / guidance scale (Kling)', type: 'number' },
+    { flag: '--video-quality <mode>',      description: 'Video quality mode, e.g. "normal" or "high" (Volces Dream Actor M1)' },
+    { flag: '--pe-fast-mode',              description: 'Enable fast mode (Volces avatar v1.5)', type: 'boolean' },
     // Audio
     { flag: '--audio',                     description: 'Enable audio output', type: 'boolean' },
     { flag: '--bgm',                       description: 'Add background music (Vidu)', type: 'boolean' },
     { flag: '--sound <on|off>',            description: 'Audio switch (Kling)' },
     { flag: '--audio-url <url>',           description: 'Background audio URL (Alibaba t2v)' },
     { flag: '--sounds <url>',              description: 'Reference audio URLs (repeat flag, Vidu reference)', type: 'array' },
+    { flag: '--bitrate <n>',               description: 'Target bitrate when supported', type: 'number' },
     // Output
     { flag: '--out-dir <dir>',             description: 'Download generated files to this directory' },
     { flag: '--out-prefix <prefix>',       description: 'Filename prefix for downloads (default: video)' },
@@ -70,6 +84,9 @@ export default defineCommand({
     'sac generate video --prompt "Ocean waves" --model kling_v3 --duration 5 --aspect-ratio 16:9',
     'sac generate video --prompt "Make it move" --model kling_v3_i2v --image-url https://example.com/photo.jpg',
     'sac generate video --prompt "Mountain scene" --model alibaba_wanx26_t2v --async',
+    'sac generate video --prompt "A fox in snow" --model volces_seedance_3_0 --resolution 720p',
+    'sac generate video --model volces_seedance_30_i2v --image-url https://example.com/first-frame.jpg --prompt "gentle camera move"',
+    'sac generate video --model volces_jimeng_dream_actor_m2 --image-url https://example.com/portrait.png --video-url https://example.com/template.mp4',
   ],
   async run(config: Config, flags: GlobalFlags) {
     const format = detectOutputFormat(config.output);
@@ -88,17 +105,6 @@ export default defineCommand({
         }
       }
       return;
-    }
-
-    let prompt = flags.prompt as string | undefined;
-    if (!prompt) {
-      if (isInteractive({ nonInteractive: config.nonInteractive })) {
-        const hint = await promptText({ message: 'Enter your video prompt:' });
-        if (!hint) { process.stderr.write('Cancelled.\n'); process.exit(1); }
-        prompt = hint;
-      } else {
-        failIfMissing('prompt', 'sac generate video --prompt <text> --model <model>');
-      }
     }
 
     const model = flags.model as string | undefined;
@@ -121,7 +127,20 @@ export default defineCommand({
       );
     }
 
-    const body = providerDef.buildBody(model!, prompt!, flags);
+    const requiresPrompt = providerDef.requiresPrompt ? providerDef.requiresPrompt(model!) : true;
+
+    let prompt = flags.prompt as string | undefined;
+    if (!prompt && requiresPrompt) {
+      if (isInteractive({ nonInteractive: config.nonInteractive })) {
+        const hint = await promptText({ message: 'Enter your video prompt:' });
+        if (!hint) { process.stderr.write('Cancelled.\n'); process.exit(1); }
+        prompt = hint;
+      } else {
+        failIfMissing('prompt', 'sac generate video --model <model> --prompt <text>');
+      }
+    }
+
+    const body = providerDef.buildBody(model!, prompt ?? '', flags);
 
     if (config.dryRun) {
       console.log(formatOutput({ request: body }, format));

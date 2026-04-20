@@ -1,0 +1,172 @@
+import { defineCommand } from '../../command';
+import { CLIError } from '../../errors/base';
+import { ExitCode } from '../../errors/codes';
+import { requestJson } from '../../client/http';
+import { generationEndpoint } from '../../client/endpoints';
+import { pollTask } from '../../polling/poll';
+import { downloadFile } from '../../files/download';
+import { formatOutput, detectOutputFormat } from '../../output/formatter';
+import { isInteractive } from '../../utils/env';
+import { promptText, failIfMissing } from '../../utils/prompt';
+import { mkdirSync, existsSync } from 'fs';
+import { join } from 'path';
+import type { Config } from '../../config/schema';
+import type { GlobalFlags } from '../../types/flags';
+import { buildProviderModelsList } from './model-list';
+
+// Importing registry triggers provider registration side-effects
+import { getProvider, modelsByProvider } from './providers/registry';
+
+interface GenerationCreateResponse {
+  id: string;
+  status: string;
+  created_at?: number;
+  error?: unknown;
+}
+
+function detect3dExtension(url: string): string {
+  const match = url.match(/\.([a-z0-9]+)(?:[?#].*)?$/i);
+  const ext = match?.[1]?.toLowerCase();
+  if (ext && ['glb', 'obj', 'stl', 'usdz', 'fbx', 'mp4'].includes(ext)) {
+    return ext;
+  }
+  return 'glb';
+}
+
+export default defineCommand({
+  name: 'generate 3d',
+  description: 'Generate 3D models via registered providers',
+  usage: 'sac generate 3d --model <model> --prompt <text> --image-url <url> [flags]',
+  options: [
+    { flag: '--prompt <text>',      description: '3D prompt (required for prompt-driven models)', required: true },
+    { flag: '--model <model>',      description: 'Model ID. Run with --list-models to see all options.', required: true },
+    { flag: '--list-models',        description: 'List all available 3D models grouped by provider', type: 'boolean' },
+    { flag: '--provider <name>',    description: 'Filter --list-models output by provider name' },
+    { flag: '--image-url <url>',    description: 'Input image URL (required for volces_seed3d)' },
+    { flag: '--out-dir <dir>',      description: 'Download generated files to this directory' },
+    { flag: '--out-prefix <prefix>', description: 'Filename prefix for downloads (default: model)' },
+    { flag: '--async',              description: 'Return task ID immediately without polling', type: 'boolean' },
+  ],
+  examples: [
+    'sac generate 3d --list-models',
+    'sac generate 3d --list-models --provider volces',
+    'sac generate 3d --model volces_seed3d --prompt "a stylized ceramic cat figurine" --image-url https://example.com/cat.png',
+    'sac generate 3d --model volces_seed3d --prompt "a toy robot" --image-url https://example.com/robot.png --async',
+  ],
+  async run(config: Config, flags: GlobalFlags) {
+    const format = detectOutputFormat(config.output);
+
+    if (flags.listModels) {
+      const byProvider = modelsByProvider('3d');
+      const filterProvider = flags.provider as string | undefined;
+      const providers = buildProviderModelsList(byProvider, filterProvider);
+      if (format === 'json') {
+        console.log(formatOutput({ providers }, format));
+      } else {
+        for (const { provider, models } of providers) {
+          process.stdout.write(`\n[${provider}]\n`);
+          for (const m of models) process.stdout.write(`  ${m}\n`);
+        }
+      }
+      return;
+    }
+
+    const model = flags.model as string | undefined;
+    if (!model) {
+      failIfMissing('model', 'sac generate 3d --model <model> --prompt <text> --image-url <url>');
+    }
+
+    const providerDef = getProvider(model!);
+    if (!providerDef) {
+      throw new CLIError(
+        `Unknown model "${model!}". Run \`sac generate 3d --list-models\` to see all options.`,
+        ExitCode.USAGE,
+      );
+    }
+
+    if (providerDef.category !== '3d') {
+      throw new CLIError(
+        `Model "${model!}" is a ${providerDef.category} model. Use \`sac generate ${providerDef.category}\` instead.`,
+        ExitCode.USAGE,
+      );
+    }
+
+    const requiresPrompt = providerDef.requiresPrompt ? providerDef.requiresPrompt(model!) : true;
+
+    let prompt = flags.prompt as string | undefined;
+    if (!prompt && requiresPrompt) {
+      if (isInteractive({ nonInteractive: config.nonInteractive })) {
+        const hint = await promptText({ message: 'Enter your 3D prompt:' });
+        if (!hint) { process.stderr.write('Cancelled.\n'); process.exit(1); }
+        prompt = hint;
+      } else {
+        failIfMissing('prompt', 'sac generate 3d --model <model> --prompt <text> --image-url <url>');
+      }
+    }
+
+    const body = providerDef.buildBody(model!, prompt ?? '', flags);
+
+    if (config.dryRun) {
+      console.log(formatOutput({ request: body }, format));
+      return;
+    }
+
+    const url = generationEndpoint(config);
+
+    if (!config.quiet) {
+      process.stderr.write(`[${providerDef.provider}/${model!}]\n`);
+    }
+
+    const createResp = await requestJson<GenerationCreateResponse>(config, {
+      url,
+      method: 'POST',
+      body,
+    });
+
+    const taskId = createResp.id;
+    if (!taskId) {
+      throw new CLIError('No task ID returned from API.', ExitCode.GENERAL);
+    }
+
+    if (flags.async || config.async) {
+      console.log(formatOutput({ task_id: taskId, status: createResp.status }, format));
+      return;
+    }
+
+    const result = await pollTask(config, { taskId });
+
+    const urls: string[] = [];
+    for (const out of result.output ?? []) {
+      for (const c of out.content ?? []) {
+        if (c.url) urls.push(c.url);
+      }
+    }
+
+    if (urls.length === 0) {
+      console.log(formatOutput(result, format));
+      return;
+    }
+
+    if (flags.outDir) {
+      const outDir = flags.outDir as string;
+      if (!existsSync(outDir)) mkdirSync(outDir, { recursive: true });
+
+      const prefix = (flags.outPrefix as string) || 'model';
+      const saved: string[] = [];
+
+      for (let i = 0; i < urls.length; i++) {
+        const ext = detect3dExtension(urls[i]!);
+        const filename = `${prefix}_${String(i + 1).padStart(3, '0')}.${ext}`;
+        const destPath = join(outDir, filename);
+        await downloadFile(urls[i]!, destPath, { quiet: config.quiet });
+        saved.push(destPath);
+      }
+
+      console.log(formatOutput({ task_id: taskId, saved }, format));
+    } else if (config.quiet && format === 'text') {
+      console.log(urls.join('\n'));
+    } else {
+      console.log(formatOutput({ task_id: taskId, urls }, format));
+    }
+  },
+});

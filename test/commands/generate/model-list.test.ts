@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import generateImageCommand from '../../../src/commands/generate/image.ts';
 import generateVideoCommand from '../../../src/commands/generate/video.ts';
 import generateAudioCommand from '../../../src/commands/generate/audio.ts';
+import generate3dCommand from '../../../src/commands/generate/3d.ts';
 import type { Config } from '../../../src/config/schema.ts';
 
 function makeConfig(overrides: Partial<Config> = {}): Config {
@@ -78,6 +79,16 @@ describe('generate model list output', () => {
     assert.ok(Array.isArray(parsed.providers));
     assert.strictEqual(parsed.providers.length, 1);
     assert.strictEqual(parsed.providers[0]?.provider, 'audio');
+  });
+
+  it('generate 3d emits a single JSON document', async () => {
+    const parsed = await captureJson(() =>
+      generate3dCommand.execute(makeConfig(), makeFlags()),
+    );
+    assert.ok(Array.isArray(parsed.providers));
+    assert.strictEqual(parsed.providers.length, 1);
+    assert.strictEqual(parsed.providers[0]?.provider, 'volces');
+    assert.deepStrictEqual(parsed.providers[0]?.models, ['volces_seed3d']);
   });
 
   it('list-models provider filter still works in JSON mode', async () => {

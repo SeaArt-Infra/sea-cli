@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import generateImageCommand from '../../../src/commands/generate/image.ts';
 import generateVideoCommand from '../../../src/commands/generate/video.ts';
 import generateAudioCommand from '../../../src/commands/generate/audio.ts';
+import generate3dCommand from '../../../src/commands/generate/3d.ts';
 import generateTaskCommand from '../../../src/commands/generate/task.ts';
 import type { Config } from '../../../src/config/schema.ts';
 import { CLIError } from '../../../src/errors/base.ts';
@@ -112,6 +113,23 @@ describe('generate command output contract', () => {
 
     assert.strictEqual(parsed.task_id, 'task-123');
     assert.deepStrictEqual(parsed.urls, ['https://cdn.example.com/song.mp3']);
+  });
+
+  it('generate 3d keeps structured JSON in quiet mode', async () => {
+    const server = await createGenerationServer('https://cdn.example.com/model.glb');
+    const parsed = await captureJson(() =>
+      generate3dCommand.execute(
+        makeConfig(server.url, { output: 'json', quiet: true }),
+        makeFlags({
+          model: 'volces_seed3d',
+          prompt: 'a toy robot',
+          imageUrl: 'https://example.com/robot.png',
+        }),
+      ),
+    );
+
+    assert.strictEqual(parsed.task_id, 'task-123');
+    assert.deepStrictEqual(parsed.urls, ['https://cdn.example.com/model.glb']);
   });
 
   it('rejects --output-only-url with --output json', async () => {

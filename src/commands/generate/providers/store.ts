@@ -1,11 +1,12 @@
 import type { GlobalFlags } from '../../../types/flags';
 
-export type ModelCategory = 'image' | 'video' | 'audio';
+export type ModelCategory = 'image' | 'video' | 'audio' | '3d';
 
 export interface ProviderDef {
   provider: string;
   models: readonly string[];
   category: ModelCategory;
+  requiresPrompt?(model: string): boolean;
   buildBody(model: string, prompt: string, flags: GlobalFlags): Record<string, unknown>;
 }
 

@@ -8,6 +8,7 @@ import authLogout   from './commands/auth/logout';
 import generateImage from './commands/generate/image';
 import generateVideo from './commands/generate/video';
 import generateAudio from './commands/generate/audio';
+import generate3d    from './commands/generate/3d';
 import generateTask  from './commands/generate/task';
 import chat          from './commands/chat/index';
 import chatModels    from './commands/chat/models';
@@ -168,6 +169,7 @@ ${b('Commands:')}
   ${a('generate image')}      ${d('Generate images (sdxl, z_image, volces, alibaba, nano, etc.)')}
   ${a('generate video')}      ${d('Generate videos (vidu, kling, alibaba wanx, etc.)')}
   ${a('generate audio')}      ${d('Generate audio / music (lyria, mureka, etc.)')}
+  ${a('generate 3d')}         ${d('Generate 3D models (volces, etc.)')}
   ${a('generate task')}       ${d('Query generation task status')}
   ${a('chat')}                ${d('Chat with an LLM model')}
   ${a('chat models')}         ${d('List available LLM models')}
@@ -184,6 +186,9 @@ ${b('Video Models:')}
 
 ${b('Audio Models:')}
   ${d(modelsByCategory('audio').join(', '))}
+
+${b('3D Models:')}
+  ${d(modelsByCategory('3d').join(', '))}
 
 ${b('Global Flags:')}
   ${a('--api-key <token>')}       ${d('Bearer token (overrides config)')}
@@ -258,6 +263,7 @@ export const registry = new CommandRegistry({
   'generate image':   generateImage,
   'generate video':   generateVideo,
   'generate audio':   generateAudio,
+  'generate 3d':      generate3d,
   'generate task':    generateTask,
   'chat':             chat,
   'chat models':      chatModels,
