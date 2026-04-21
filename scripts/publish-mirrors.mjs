@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -132,6 +132,8 @@ function renderPublicTemplate(name, repoSlug) {
 function preparePublicTree(root, repoSlug) {
   writeFileSync(join(root, 'README.md'), renderPublicTemplate('README.md', repoSlug));
   writeFileSync(join(root, 'SKILL.md'), renderPublicTemplate('SKILL.md', repoSlug));
+  writeFileSync(join(root, 'install.sh'), renderPublicTemplate('install.sh', repoSlug));
+  chmodSync(join(root, 'install.sh'), 0o755);
   writeFileSync(join(root, 'VERSION'), `${pkg.version}\n`);
   writeFileSync(join(root, 'SOURCE_COMMIT'), `${sourceCommit}\n`);
   writeFileSync(
@@ -196,6 +198,16 @@ function pushGithubPublicMirror() {
     gitIn(cloneDir, ['checkout', '-B', 'main']);
   }
 
+  if (hasHead && !skipRelease && !dryRun) {
+    run('npm', ['run', 'release:publish'], {
+      env: {
+        ...process.env,
+        GITHUB_REPOSITORY: repoSlug,
+        RELEASE_TAG: versionTag,
+      },
+    });
+  }
+
   clearDirPreservingGit(cloneDir);
   preparePublicTree(cloneDir, repoSlug);
 
@@ -225,6 +237,7 @@ function pushGithubPublicMirror() {
   }
 
   if (skipRelease) return;
+  if (hasHead) return;
   if (dryRun) {
     console.log(`Dry-run: would publish release assets to ${repoSlug}`);
     return;
