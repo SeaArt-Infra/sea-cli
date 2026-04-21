@@ -134,7 +134,6 @@ function preparePublicTree(root, repoSlug) {
   writeFileSync(join(root, 'README.md'), renderPublicTemplate('README.md', repoSlug));
   writeFileSync(join(root, 'SKILL.md'), renderPublicTemplate('SKILL.md', repoSlug));
   writeFileSync(join(root, 'CLAUDE.md'), renderPublicTemplate('CLAUDE.md', repoSlug));
-  writeFileSync(join(root, 'AGENTS.md'), renderPublicTemplate('AGENTS.md', repoSlug));
   writeFileSync(join(root, 'install.sh'), renderPublicTemplate('install.sh', repoSlug));
   chmodSync(join(root, 'install.sh'), 0o755);
   writeFileSync(join(root, 'VERSION'), `${pkg.version}\n`);

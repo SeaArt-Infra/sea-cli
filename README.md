@@ -65,14 +65,14 @@ Publish the current `dist/release` directory to GitHub Releases:
 
 ```bash
 export GITHUB_TOKEN=ghp_xxx
-npm run release:publish -- v0.4.11
+npm run release:publish -- vX.Y.Z
 ```
 
 Or run the whole local release flow in one command:
 
 ```bash
 export GITHUB_TOKEN=ghp_xxx
-export RELEASE_TAG=v0.4.11
+export RELEASE_TAG=vX.Y.Z
 npm run release:local
 ```
 
