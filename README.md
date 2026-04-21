@@ -43,6 +43,17 @@ Verify:
 sac --version
 ```
 
+## Binary Releases
+
+For public distribution, `sac` can also be shipped as standalone binaries through GitHub Releases. The release workflow builds these targets:
+
+- `darwin-arm64`
+- `darwin-x64`
+- `linux-x64`
+- `windows-x64`
+
+Each release includes a single executable plus SHA256 checksum files. Local development and tests still use the existing Node-based workflow; binary packaging is a separate release path.
+
 ## Authentication
 
 ```bash

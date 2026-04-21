@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import { taskEndpoint } from '../client/endpoints';
 import type { Config } from '../config/schema';
 import { resolveApiKey, type ResolvedApiKey } from './resolver';
+import { CLI_VERSION } from '../version';
 
 export interface ApiKeyProbeResult {
   status: 'valid' | 'invalid' | 'unknown';
@@ -32,7 +33,7 @@ export async function probeApiKey(
     method: 'GET',
     headers: {
       'Authorization': `Bearer ${resolved.token}`,
-      'User-Agent': `sac-cli/${process.env.CLI_VERSION ?? '0.1.0'}`,
+      'User-Agent': `sac-cli/${CLI_VERSION}`,
     },
     signal: AbortSignal.timeout(config.timeout * 1000),
   }).catch((err: unknown) => {

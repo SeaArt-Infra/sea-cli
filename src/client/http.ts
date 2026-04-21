@@ -4,6 +4,7 @@ import { CLIError } from '../errors/base';
 import { ExitCode } from '../errors/codes';
 import { mapApiError } from '../errors/api';
 import { resolveApiKey } from '../auth/resolver';
+import { CLI_VERSION } from '../version';
 
 export interface RequestOpts {
   url: string;
@@ -15,10 +16,9 @@ export interface RequestOpts {
 }
 
 export async function request(config: Config, opts: RequestOpts): Promise<Response> {
-  const version = process.env.CLI_VERSION ?? '0.1.0';
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    'User-Agent': `sac-cli/${version}`,
+    'User-Agent': `sac-cli/${CLI_VERSION}`,
     ...opts.headers,
   };
 

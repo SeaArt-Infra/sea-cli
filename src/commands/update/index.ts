@@ -5,8 +5,7 @@ import { selfUpdate } from '../../updater';
 import type { Config } from '../../config/schema';
 import type { GlobalFlags } from '../../types/flags';
 import { detectOutputFormat } from '../../output/formatter';
-
-const CLI_VERSION = process.env.CLI_VERSION ?? '0.1.0';
+import { CLI_VERSION } from '../../version';
 
 export default defineCommand({
   name: 'update',

@@ -6,8 +6,7 @@ import { loadConfig } from './config/loader';
 import { checkForUpdate } from './updater';
 import { resolveApiKey } from './auth/resolver';
 import { setEffectiveOutputFormat } from './output/state';
-
-const CLI_VERSION = process.env.CLI_VERSION ?? '0.1.0';
+import { CLI_VERSION } from './version';
 
 // Handle Ctrl+C gracefully
 process.on('SIGINT', () => {
