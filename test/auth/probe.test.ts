@@ -63,4 +63,17 @@ describe('API key probe', () => {
     assert.strictEqual(result.status, 'unknown');
     assert.strictEqual(result.httpStatus, 502);
   });
+
+  it('treats task-not-found messages on non-404 statuses as a valid key', async () => {
+    const server = await createMockServer({
+      routes: {
+        '/v1/generation/task/': () => jsonResponse({ message: 'Task not found.' }, 400),
+      },
+    });
+    after(() => server.close());
+
+    const result = await probeApiKey(makeConfig(server.url));
+    assert.strictEqual(result.status, 'valid');
+    assert.strictEqual(result.httpStatus, 400);
+  });
 });

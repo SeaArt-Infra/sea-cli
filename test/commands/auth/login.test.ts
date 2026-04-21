@@ -104,6 +104,33 @@ describe('auth login command', () => {
     }
   });
 
+  it('saves the key when probe returns a task-not-found message on a non-404 status', async () => {
+    const server = await createMockServer({
+      routes: {
+        '/v1/generation/task/': () => jsonResponse({ message: 'Task not found.' }, 400),
+      },
+    });
+    after(() => server.close());
+
+    const homeDir = mkdtempSync(join(tmpdir(), 'sac-login-task-not-found-'));
+    const originalHome = process.env.HOME;
+    process.env.HOME = homeDir;
+
+    try {
+      await authLoginCommand.execute(
+        makeConfig(server.url),
+        makeFlags({ apiKey: 'good-key' }),
+      );
+
+      const saved = JSON.parse(readFileSync(join(homeDir, '.sac', 'config.json'), 'utf-8')) as { api_key?: string };
+      assert.strictEqual(saved.api_key, 'good-key');
+    } finally {
+      if (originalHome === undefined) delete process.env.HOME;
+      else process.env.HOME = originalHome;
+      rmSync(homeDir, { recursive: true, force: true });
+    }
+  });
+
   it('returns JSON in dry-run mode', async () => {
     const logs: string[] = [];
     const origLog = console.log;

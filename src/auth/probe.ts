@@ -16,6 +16,11 @@ interface ErrorBody {
   message?: string;
 }
 
+function isTaskNotFoundMessage(message?: string): boolean {
+  if (!message) return false;
+  return /task not found/i.test(message.trim());
+}
+
 async function readErrorBody(res: Response): Promise<ErrorBody> {
   try {
     return (await res.json()) as ErrorBody;
@@ -74,6 +79,15 @@ export async function probeApiKey(
 
   const body = await readErrorBody(res);
   const detail = body.error?.message || body.message || `HTTP ${res.status}`;
+
+  if (isTaskNotFoundMessage(detail)) {
+    return {
+      status: 'valid',
+      message: 'API key accepted; probe task was not found, as expected.',
+      httpStatus: res.status,
+      taskId,
+    };
+  }
 
   return {
     status: 'unknown',
