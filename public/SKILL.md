@@ -9,21 +9,29 @@ Operational reference for the binary-only public mirror.
 
 ## Install
 
-From the repository root:
+From the repository root (the directory containing `install.sh`):
 
 ```bash
 bash install.sh
 source ./.sac-env
+sac --version
 ```
 
-The installer writes:
+The installer writes two files in the repository root:
 
-- `.sac-bin-path`: absolute installed binary path
-- `.sac-env`: `PATH` export for the chosen install directory
+- `.sac-bin-path`: absolute path to the installed binary
+- `.sac-env`: a single `export PATH=...` line for the install directory
 
-If `sac` is still unavailable on `PATH`, invoke the binary recorded in `.sac-bin-path`.
+`source ./.sac-env` only affects the current shell process. If `sac` is still not found after sourcing, read the absolute path and use it directly:
 
-You can also download the correct binary from the GitHub Releases page manually, place it in your `PATH`, and verify:
+```bash
+SAC_BIN="$(cat .sac-bin-path)"
+"$SAC_BIN" --version
+```
+
+In all subsequent shell commands in this session, if `PATH` propagation is uncertain, use `"$(cat .sac-bin-path)"` instead of bare `sac`.
+
+You can also install manually by downloading the correct binary from the GitHub Releases page, placing it in your `PATH`, and verifying:
 
 ```bash
 sac --version
@@ -259,10 +267,24 @@ Common global flags:
 
 ## Piping Patterns
 
+Extract the first generated URL from image output:
+
 ```bash
 sac generate image --prompt "a cat" --quiet --output json \
   | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.urls[0])"
 ```
+
+The JSON output shape for `generate image` (without `--out-dir`):
+
+```json
+{ "task_id": "...", "urls": ["https://..."] }
+```
+
+With `--out-dir`, the shape is `{ "task_id": "...", "saved": ["/path/to/file"] }`.
+
+With `--async`, the shape is `{ "task_id": "...", "status": "in_progress" }`.
+
+Send a chat message via stdin:
 
 ```bash
 echo '[{"role":"user","content":"hello"}]' | sac chat --messages-file - --quiet --output json
