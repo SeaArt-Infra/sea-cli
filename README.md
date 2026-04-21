@@ -78,6 +78,34 @@ npm run release:local
 
 If `GITHUB_REPOSITORY` is unset, the publish script infers `owner/repo` from `git remote origin`.
 
+## Mirror Publish
+
+If you need to keep GitLab as the full source-of-truth and GitHub as a binary-only public mirror, use:
+
+```bash
+npm run publish:mirrors
+```
+
+This flow does three things:
+
+- builds the latest multi-platform binaries
+- pushes the full current branch and tags to GitLab
+- force-updates the GitHub mirror with only public files from `public/` plus the latest binaries in `bin/`
+
+Default remotes:
+
+- GitLab: `origin`
+- GitHub public mirror: `git@github.com:duyu654/SeaArt_CLI.git`
+
+Optional overrides:
+
+```bash
+export SAC_GITLAB_REMOTE=origin
+export SAC_GITHUB_REMOTE=git@github.com:duyu654/SeaArt_CLI.git
+export SAC_PUBLIC_GIT_USER_NAME="sac release bot"
+export SAC_PUBLIC_GIT_USER_EMAIL="sac-release-bot@local"
+```
+
 ## Authentication
 
 ```bash
