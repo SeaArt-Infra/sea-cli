@@ -109,6 +109,7 @@ function buildArtifacts() {
   }
 
   run('npm', ['run', 'build:release:all']);
+  run('npm', ['run', 'release:compress']);
   run('npm', ['run', 'release:checksums']);
 }
 

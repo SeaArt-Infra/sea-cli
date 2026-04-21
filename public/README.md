@@ -39,6 +39,14 @@ From a cloned repository:
 bash install.sh
 ```
 
+Default install target is `~/.local/bin`, so no elevated privileges are required.
+
+If you explicitly want a system-wide location, choose it yourself:
+
+```bash
+SAC_INSTALL_DIR=/usr/local/bin bash install.sh
+```
+
 ## Install
 
 ### macOS Apple Silicon
@@ -46,7 +54,8 @@ bash install.sh
 ```bash
 curl -L -o sac https://github.com/{{REPO_SLUG}}/releases/download/v{{VERSION}}/sac-{{VERSION}}-darwin-arm64
 chmod +x sac
-sudo mv sac /usr/local/bin/sac
+mkdir -p "$HOME/.local/bin"
+mv sac "$HOME/.local/bin/sac"
 ```
 
 ### macOS Intel
@@ -54,7 +63,8 @@ sudo mv sac /usr/local/bin/sac
 ```bash
 curl -L -o sac https://github.com/{{REPO_SLUG}}/releases/download/v{{VERSION}}/sac-{{VERSION}}-darwin-x64
 chmod +x sac
-sudo mv sac /usr/local/bin/sac
+mkdir -p "$HOME/.local/bin"
+mv sac "$HOME/.local/bin/sac"
 ```
 
 ### Linux x64
@@ -62,7 +72,8 @@ sudo mv sac /usr/local/bin/sac
 ```bash
 curl -L -o sac https://github.com/{{REPO_SLUG}}/releases/download/v{{VERSION}}/sac-{{VERSION}}-linux-x64
 chmod +x sac
-sudo mv sac /usr/local/bin/sac
+mkdir -p "$HOME/.local/bin"
+mv sac "$HOME/.local/bin/sac"
 ```
 
 ### Windows x64
