@@ -15,8 +15,11 @@
   "scripts": {
     "build": "node build.ts",
     "build:release": "node scripts/build-release.mjs",
+    "build:release:all": "node scripts/build-release-all.mjs --clean",
     "lint": "eslint src/ test/ build.ts",
+    "release:publish": "node scripts/publish-release.mjs",
     "release:checksums": "node scripts/release-checksums.mjs",
+    "release:local": "npm run build:release:all && npm run release:checksums && npm run release:publish",
     "typecheck": "tsc --noEmit",
     "test": "node build.ts --test && node --test 'dist/test/**/*.test.js'",
     "test:e2e": "node build.ts --e2e && node dist/test/integration/all-models.js",

@@ -45,7 +45,7 @@ sac --version
 
 ## Binary Releases
 
-For public distribution, `sac` can also be shipped as standalone binaries through GitHub Releases. The release workflow builds these targets:
+For public distribution, `sac` can be shipped as standalone binaries through GitHub Releases. This repo does not rely on GitHub Actions for release builds; the intended flow is local cross-compilation plus local release upload. The local release flow builds these targets:
 
 - `darwin-arm64`
 - `darwin-x64`
@@ -53,6 +53,30 @@ For public distribution, `sac` can also be shipped as standalone binaries throug
 - `windows-x64`
 
 Each release includes a single executable plus SHA256 checksum files. Local development and tests still use the existing Node-based workflow; binary packaging is a separate release path.
+
+Build all release binaries locally:
+
+```bash
+npm run build:release:all
+npm run release:checksums
+```
+
+Publish the current `dist/release` directory to GitHub Releases:
+
+```bash
+export GITHUB_TOKEN=ghp_xxx
+npm run release:publish -- v0.4.8
+```
+
+Or run the whole local release flow in one command:
+
+```bash
+export GITHUB_TOKEN=ghp_xxx
+export RELEASE_TAG=v0.4.8
+npm run release:local
+```
+
+If `GITHUB_REPOSITORY` is unset, the publish script infers `owner/repo` from `git remote origin`.
 
 ## Authentication
 
