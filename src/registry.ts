@@ -10,6 +10,7 @@ import generateVideo from './commands/generate/video';
 import generateAudio from './commands/generate/audio';
 import generate3d    from './commands/generate/3d';
 import generateTask  from './commands/generate/task';
+import generateSubmit from './commands/generate/submit';
 import chat          from './commands/chat/index';
 import chatModels    from './commands/chat/models';
 import chatSetModel  from './commands/chat/set-model';
@@ -175,6 +176,7 @@ ${b('Commands:')}
   ${a('generate audio')}      ${d('Generate audio / music (lyria, mureka, etc.)')}
   ${a('generate 3d')}         ${d('Generate 3D models (volces, etc.)')}
   ${a('generate task')}       ${d('Query generation task status')}
+  ${a('generate submit')}     ${d('Submit a raw body and poll for results')}
   ${a('chat')}                ${d('Chat with an LLM model')}
   ${a('chat models')}         ${d('List available LLM models')}
   ${a('chat set-model')}      ${d('Set the default chat model')}
@@ -269,6 +271,7 @@ export const registry = new CommandRegistry({
   'generate audio':   generateAudio,
   'generate 3d':      generate3d,
   'generate task':    generateTask,
+  'generate submit':  generateSubmit,
   'chat':             chat,
   'chat models':      chatModels,
   'chat set-model':   chatSetModel,
