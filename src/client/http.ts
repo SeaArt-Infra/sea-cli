@@ -13,9 +13,18 @@ export interface RequestOpts {
   headers?: Record<string, string>;
   timeout?: number;
   noAuth?: boolean;
+  /** Max retry attempts on network errors or 5xx. Default: 3. Set to 0 to disable. */
+  retry?: number;
 }
 
-export async function request(config: Config, opts: RequestOpts): Promise<Response> {
+const RETRY_DELAYS_MS = [1000, 2000, 4000];
+
+function isRetryable(err: unknown): boolean {
+  if (err instanceof CLIError) return err.exitCode === ExitCode.NETWORK;
+  return true; // raw fetch errors (TypeError etc.)
+}
+
+async function doFetch(config: Config, opts: RequestOpts): Promise<Response> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     'User-Agent': `sac-cli/${CLI_VERSION}`,
@@ -48,10 +57,34 @@ export async function request(config: Config, opts: RequestOpts): Promise<Respon
   if (!res.ok) {
     let body: ApiErrorBody = {};
     try { body = (await res.json()) as ApiErrorBody; } catch { /* non-JSON */ }
-    throw mapApiError(res.status, body, opts.url);
+    const err = mapApiError(res.status, body, opts.url);
+    // 5xx is retryable; 4xx is not
+    if (res.status >= 500) throw new CLIError(err.message, ExitCode.NETWORK, err.hint);
+    throw err;
   }
 
   return res;
+}
+
+export async function request(config: Config, opts: RequestOpts): Promise<Response> {
+  const isGet = (opts.method ?? 'GET').toUpperCase() === 'GET';
+  const maxRetries = opts.retry ?? (isGet ? 3 : 0);
+  let lastErr: unknown;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      return await doFetch(config, opts);
+    } catch (err) {
+      lastErr = err;
+      if (attempt < maxRetries && isRetryable(err)) {
+        await new Promise(r => setTimeout(r, RETRY_DELAYS_MS[attempt] ?? 4000));
+        continue;
+      }
+      throw err;
+    }
+  }
+
+  throw lastErr;
 }
 
 export async function requestJson<T>(config: Config, opts: RequestOpts): Promise<T> {
