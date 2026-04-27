@@ -10,6 +10,35 @@ import { ensureConfigDir, getConfigPath } from './paths';
 import { detectOutputFormat, type OutputFormat } from '../output/formatter';
 import type { GlobalFlags } from '../types/flags';
 
+function trimTrailingSlash(url: string): string {
+  return url.replace(/\/+$/, '');
+}
+
+export function deriveBaseUrls(baseUrl: string): { multimodalBaseUrl: string; llmBaseUrl: string } {
+  const normalized = trimTrailingSlash(baseUrl);
+
+  if (normalized.endsWith('/model')) {
+    const root = normalized.slice(0, -'/model'.length);
+    return {
+      multimodalBaseUrl: normalized,
+      llmBaseUrl: `${root}/llm`,
+    };
+  }
+
+  if (normalized.endsWith('/llm')) {
+    const root = normalized.slice(0, -'/llm'.length);
+    return {
+      multimodalBaseUrl: `${root}/model`,
+      llmBaseUrl: normalized,
+    };
+  }
+
+  return {
+    multimodalBaseUrl: `${normalized}/model`,
+    llmBaseUrl: `${normalized}/llm`,
+  };
+}
+
 export function readConfigFile(): ConfigFile {
   const path = getConfigPath();
   if (!existsSync(path)) return {};
@@ -37,13 +66,18 @@ export function loadConfig(flags: GlobalFlags): Config {
 
   const apiKey = flags.apiKey as string | undefined;
   const fileApiKey = file.api_key;
+  const baseUrl = flags.baseUrl as string | undefined;
 
-  const multimodalBaseUrl = (flags.multimodalBaseUrl as string | undefined)
+  const derivedBaseUrls = baseUrl ? deriveBaseUrls(baseUrl) : null;
+
+  const multimodalBaseUrl = derivedBaseUrls?.multimodalBaseUrl
+    || (flags.multimodalBaseUrl as string | undefined)
     || process.env.SAC_MULTIMODAL_BASE_URL
     || file.multimodal_base_url
     || MULTIMODAL_BASE_URL;
 
-  const llmBaseUrl = (flags.llmBaseUrl as string | undefined)
+  const llmBaseUrl = derivedBaseUrls?.llmBaseUrl
+    || (flags.llmBaseUrl as string | undefined)
     || process.env.SAC_LLM_BASE_URL
     || file.llm_base_url
     || LLM_BASE_URL;

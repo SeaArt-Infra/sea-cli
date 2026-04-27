@@ -14,6 +14,8 @@ import generateSubmit from './commands/generate/submit';
 import chat          from './commands/chat/index';
 import chatModels    from './commands/chat/models';
 import chatSetModel  from './commands/chat/set-model';
+import modelSearch   from './commands/model/search';
+import modelGet      from './commands/model/get';
 import update        from './commands/update/index';
 import configShow    from './commands/config/show';
 import configSet     from './commands/config/set';
@@ -177,6 +179,8 @@ ${b('Commands:')}
   ${a('generate 3d')}         ${d('Generate 3D models (volces, etc.)')}
   ${a('generate task')}       ${d('Query generation task status')}
   ${a('generate submit')}     ${d('Submit a raw body and poll for results')}
+  ${a('model search')}        ${d('Search available models from the local skill server')}
+  ${a('model get')}           ${d('Get model SKILL.md from the local skill server')}
   ${a('chat')}                ${d('Chat with an LLM model')}
   ${a('chat models')}         ${d('List available LLM models')}
   ${a('chat set-model')}      ${d('Set the default chat model')}
@@ -197,7 +201,8 @@ ${b('3D Models:')}
   ${d(modelsByCategory('3d').join(', '))}
 
 ${b('Global Flags:')}
-  ${a('--api-key <token>')}       ${d('Bearer token (overrides config)')}
+  ${a('--api-key <token>')}       ${d('Temporary bearer token for this command only; auth login persists it')}
+  ${a('--base-url <url>')}        ${d('Temporary gateway base URL for this command only')}
   ${a('--output <format>')}       ${d('Output format: text, json')}
   ${a('--timeout <seconds>')}     ${d('Request timeout (default: 300)')}
   ${a('--quiet')}                 ${d('Suppress non-essential output')}
@@ -243,6 +248,9 @@ ${b('Getting Help:')}
       }
     }
     out.write(`\n${d('Global flags (--api-key, --output, --quiet, etc.) are always available.')}\n`);
+    if (cmd.name === 'auth login') {
+      out.write(`${d('Note: auth login --api-key saves the key to config; the global --api-key override on other commands is temporary only.')}\n`);
+    }
     out.write(`${d('Run')} sac --help ${d('for the full list.')}\n`);
   }
 
@@ -272,6 +280,8 @@ export const registry = new CommandRegistry({
   'generate 3d':      generate3d,
   'generate task':    generateTask,
   'generate submit':  generateSubmit,
+  'model search':     modelSearch,
+  'model get':        modelGet,
   'chat':             chat,
   'chat models':      chatModels,
   'chat set-model':   chatSetModel,

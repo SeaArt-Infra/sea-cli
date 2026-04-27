@@ -1,6 +1,6 @@
 {
   "name": "sac-cli",
-  "version": "0.4.16",
+  "version": "0.4.17",
   "description": "CLI for the SeaArt AI Platform",
   "type": "module",
   "engines": {

@@ -87,7 +87,7 @@ export async function pollTask(config: Config, opts: PollOptions): Promise<TaskR
   const timeoutErr = new CLIError(
     'Task timed out.',
     ExitCode.TIMEOUT,
-    `Task is still running. Resume with: sac generate task ${opts.taskId} --wait`,
+    `Task is still running. Resume with: sac generate task ${opts.taskId} --wait --timeout 600`,
   );
   timeoutErr.taskId = opts.taskId;
   throw timeoutErr;

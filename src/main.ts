@@ -28,6 +28,8 @@ const NO_AUTH_SETUP = [
   ['config', 'show'],
   ['config', 'set'],
   ['update'],
+  ['model', 'search'],
+  ['model', 'get'],
 ];
 
 async function main() {

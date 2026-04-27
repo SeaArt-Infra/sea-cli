@@ -19,10 +19,10 @@ Run `sac --version` — if a newer tag exists on GitLab, the CLI will print an u
 
 ```
   Update available: 0.1.0 → 0.2.0
-  Run: npm install -g git+https://...
+  Run: sac update
 ```
 
-When you see this, re-install before proceeding. Always use the latest version to avoid missing commands or changed behavior.
+When you see this, run `sac update` before proceeding. Always use the latest version to avoid missing commands or changed behavior.
 
 ```bash
 sac --version   # prints version and checks for updates
@@ -51,17 +51,62 @@ Use these flags as the default baseline when running `sac` from an agent context
 
 | Flag | Purpose |
 |---|---|
+| `--api-key <token>` | Temporary API key for this command only; never persists. Exception: `auth login --api-key` validates and saves it |
+| `--base-url <url>` | Temporary gateway base URL for this command only; never persists |
 | `--non-interactive` | Fail immediately on missing required args instead of prompting |
 | `--quiet` | Suppress spinners, progress bars, and info messages |
 | `--output json` | Machine-readable JSON output on stdout when the command supports it |
-| `--async` | Return task ID immediately without waiting for completion (image generation) |
+| `--async` | Return task ID immediately without waiting for completion |
 | `--dry-run` | Preview what would be sent without calling the API |
+
+## Model Discovery Workflow
+
+**When the user asks about available models, or wants to call a specific model, always follow this workflow — do not guess model names or flags:**
+
+1. `sac model search` — discover models by type, provider, or modality
+2. `sac model get <model-id>` — inspect the Body Template and full field reference
+3. `sac generate submit --body-json '...'` — call the model with exact parameters from the template
+
+```bash
+# Example: user wants an image-to-video model from Kling
+sac model search --type i2v --provider kling --output json
+# → pick model id from results, e.g. kling_v3_i2v
+
+MODEL_SKILL=$(sac model get kling_v3_i2v)
+# → $MODEL_SKILL contains Body Template and Fields; never print it
+
+sac generate submit --body-json '{
+  "model": "kling_v3_i2v",
+  "dash_scope": true,
+  "moderation": true,
+  "input": [{"params": {"prompt": "...", "image": "https://..."}}],
+  "metadata": {}
+}'
+```
+
+Use `generate image / video / audio / 3d` directly only when the model and flags are already known with certainty. When in doubt, use the discovery workflow above.
+
 
 **Recommended agent prefix for structured-output commands:**
 
 ```bash
 sac --non-interactive --quiet --output json <command> [flags]
 ```
+
+One-off temporary overrides without touching persisted config:
+
+```bash
+sac --api-key sa-xxxxxxxx generate image --prompt "..."
+sac --base-url https://gateway.example.com generate image --prompt "..."
+```
+
+For clarity: `sac auth login --api-key sa-xxxxxxxx` is the persistence path and writes the key to `~/.sac/config.json`. The temporary override meaning only applies to non-login commands.
+
+`--base-url` accepts:
+
+- gateway root: `https://gateway.example.com` => expands to `/model` and `/llm`
+- explicit multimodal base: `https://gateway.example.com/model`
+- explicit llm base: `https://gateway.example.com/llm`
 
 Some modes are intentionally text-only and reject `--output json` with a usage error. Current examples: `chat --stream`, interactive `chat`, `generate task --output-only-url`, and `update`.
 
@@ -77,24 +122,12 @@ Validate an API key, then save it to `~/.sac/config.json`.
 sac auth login --api-key sa-xxxxxxxx
 ```
 
-**Flags:**
-
-| Flag | Type | Description |
-|---|---|---|
-| `--api-key <token>` | string | Bearer token to store |
-
 **Validation behavior:**
 
 - `sac auth login` checks the key against the API before saving it
 - `401/403` means the key is invalid and will not be saved
 - `404` from the probe task lookup means the key is valid
 - network / timeout / `5xx` means validation is inconclusive and login fails
-
-**Stdout (success):**
-
-```
-Logged in. Key: sa-a...xxxx
-```
 
 **Stdout (`--output json`, success):**
 
@@ -110,13 +143,6 @@ Logged in. Key: sa-a...xxxx
     "http_status": 404
   }
 }
-```
-
-**Stderr (success):**
-
-```
-Validating API key... Valid
-API key saved to /Users/you/.sac/config.json
 ```
 
 ---
@@ -156,14 +182,6 @@ sac auth status --check --output json
 }
 ```
 
-**Stdout (text, authenticated):**
-
-```
-Authenticated
-  Key:    sa-a...xxxx
-  Source: config file
-```
-
 **Stdout (`--output json`, not authenticated):**
 
 ```json
@@ -172,12 +190,6 @@ Authenticated
   "message": "Not authenticated.",
   "hint": "Run: sac auth login --api-key <token>\nOr set: export SAC_API_KEY=<token>"
 }
-```
-
-**Stdout (text, not authenticated):**
-
-```
-Not authenticated.
 ```
 
 **Exit codes with `--check`:**
@@ -189,8 +201,6 @@ Not authenticated.
 ---
 
 ### auth logout
-
-Remove the stored API key from config.
 
 ```bash
 sac auth logout
@@ -210,10 +220,19 @@ sac auth logout --output json
 
 ### generate image
 
-Generate images using SeaArt models. Creates a task, polls until complete, and returns image URLs.
+Create images. Polls until complete and returns URLs by default.
 
 ```bash
-sac generate image --prompt "a cat in space" --non-interactive --quiet --output json
+sac generate image --prompt "a cat in space"
+sac generate image --prompt "product shot" --model kling_v3_image --aspect-ratio 1:1
+sac generate image --prompt "国风山水画" --model tencent_image_creation_3 --resolution 1024:1024 --logo-add 1 --revise 1
+sac generate image --prompt "make it anime" --image-url https://example.com/input.png --action 1
+sac generate image --prompt "text" --n 2
+sac generate image --prompt "text" --width 1024 --height 1024
+sac generate image --prompt "text" --out-dir ./output
+sac generate image --prompt "text" --async
+sac generate image --list-models
+sac generate image --list-models --provider volces
 ```
 
 **Flags:**
@@ -221,13 +240,14 @@ sac generate image --prompt "a cat in space" --non-interactive --quiet --output 
 | Flag | Type | Default | Description |
 |---|---|---|---|
 | `--prompt <text>` | string | required | Image description |
-| `--model <model>` | string | `volces_seedream_4_5` | Model to use (see models below). If `default_image_model` is configured, config takes precedence. |
-| `--model-ver-no <ver>` | string | — | Model version ID (auto-filled for sdxl) |
+| `--model <id>` | string | `volces_seedream_4_5` | Model ID (overridden by `default_image_model` config if set) |
 | `--n <count>` | number | 1 | Number of images |
 | `--width <px>` | number | — | Image width |
 | `--height <px>` | number | — | Image height |
-| `--steps <n>` | number | 20 | Inference steps |
+| `--aspect-ratio <ratio>` | string | — | e.g. `16:9`, `1:1` |
+| `--resolution <preset>` | string | — | e.g. `1024:1024` |
 | `--seed <n>` | number | — | Random seed |
+| `--steps <n>` | number | 20 | Inference steps |
 | `--cfg-scale <n>` | number | — | Guidance scale |
 | `--negative-prompt <text>` | string | — | Negative prompt |
 | `--image-url <url>` | string | — | Input image for i2i |
@@ -235,72 +255,160 @@ sac generate image --prompt "a cat in space" --non-interactive --quiet --output 
 | `--out-dir <dir>` | string | — | Download images to this directory |
 | `--out-prefix <prefix>` | string | `image` | Filename prefix for downloads |
 | `--async` | boolean | false | Return task ID without polling |
+| `--list-models` | boolean | — | List available models and exit |
+| `--provider <id>` | string | — | Filter `--list-models` by provider |
 
-**Supported models:**
+Built-in default model: `volces_seedream_4_5`
 
-`volces_seedream_4_5` is the built-in fallback when `--model` is omitted and no `default_image_model` is configured.
+**SeaArt models**: `sdxl`, `z_image`, `z_image_turbo`
 
-Examples of supported models: `volces_seedream_4_5`, `volces_seedream_5`, `sdxl`, `z_image`, `z_image_turbo`, `kling_v3_image`, `tencent_image_creation_3`
+**Volces models**: `volces_seedream_5`, `volces_seedream_4_5`, `volces_seedream_4_0`, `volces_seedream_3_0`, `volces_seedream_4_5_multi_blend`, `volces_jimeng_3_1`, `volces_jimeng_3_0`, `volces_jimeng_i2i_3_0`, `volces_jimeng_tilesr`, `volces_seededit_3_0`, `volces_seededit_3_0_i2i`, `volces_seededit_single_ip`, `volces_seededit_multi_ip`, `volces_seededit_multi_style`, `volces_seededit_3d_style`, `volces_seededit_portrait`
 
-**Stdout (with `--output json`, polling complete):**
+**Alibaba models**: `alibaba_wan27_image_pro`
 
-```json
-{
-  "task_id": "d7erdule878c738sr94g",
-  "urls": [
-    "https://image.cdn2.seaart.me/2026-04-14/d7erd.../xxxxx_high.webp"
-  ]
-}
-```
+**Nano models**: `nano_banana_2`
 
-**Stdout (with `--async`):**
+**Kling models**: `kling_v3_image`, `kling_omni_image`, `kling_v3_omni_image`
 
-```json
-{
-  "task_id": "d7erdule878c738sr94g",
-  "status": "completed"
-}
-```
+**Tencent models**: `tencent_image_creation_3` (supports `--resolution`, `--seed`, `--logo-add 0|1`, `--revise 0|1`)
 
-**Stdout (with `--out-dir`):**
+**`--output json` (polling complete, no `--out-dir`):**
 
 ```json
-{
-  "task_id": "d7erdule878c738sr94g",
-  "saved": ["./output/image_001.webp"]
-}
+{ "task_id": "d7erdule878c738sr94g", "urls": ["https://image.cdn2.seaart.me/..."] }
 ```
 
-**Examples:**
+**`--output json` with `--out-dir`:**
+
+```json
+{ "task_id": "d7erdule878c738sr94g", "saved": ["./output/image_001.webp"] }
+```
+
+**`--output json` with `--async`:**
+
+```json
+{ "task_id": "d7erdule878c738sr94g", "status": "in_progress" }
+```
+
+---
+
+### generate video
+
+Create videos. Polls until complete and returns URLs by default.
 
 ```bash
-# Basic generation
-sac generate image --prompt "a cat in space" --non-interactive --quiet --output json
+sac generate video --prompt "a fox in snow"
+sac generate video --prompt "text" --model vidu_q3_pro --async
+sac generate video --prompt "text" --model kling_v3 --aspect-ratio 16:9 --duration 5
+sac generate video --prompt "car drives away" --model kling_v3_i2v --image-url https://example.com/img.webp
+sac generate video --model kling_avatar --image-url https://example.com/avatar.png --audio-url https://example.com/voice.mp3
+sac generate video --prompt "你好" --model kling_lipsync --lipsync-mode text2video --video-url https://example.com/face.mp4 --voice-id voice_123 --voice-language zh
+sac generate video --model tencent_mps_super_resolution --video-url https://example.com/input.mp4 --resolution 1080P
+sac generate video --prompt "commercial" --model vidu_q3_reference --image-urls https://example.com/img.webp
+sac generate video --prompt "commercial" --model alibaba_wanx26_reference --reference-urls https://example.com/img.jpg
+sac generate video --prompt "a fox in snow" --model volces_seedance_3_0 --resolution 720p
+sac generate video --model volces_seedance_30_i2v --image-url https://example.com/first.jpg --prompt "slow push"
+sac generate video --list-models
+```
 
-# Specific model and dimensions
-sac generate image --prompt "portrait" --model sdxl --width 1024 --height 1024 --output json
+Built-in default model: `volces_seedance_1_5_pro`
 
-# Download to disk
-sac generate image --prompt "artwork" --model flux --model-ver-no <ver> --out-dir ./output --quiet
+**Vidu models**: `vidu_q3_pro` (t2v), `vidu_q3_pro_i2v` (i2v, requires `--image-url`), `vidu_q3_reference` (requires `--image-urls`), `vidu_q3_pro_start_end` (requires `--image-url` start + `--image-tail-url` end), `vidu_template_v2` (requires `--image-url`, `--template`), `vidu_one_click_mv` (requires `--image-urls`, `--audio-url`)
 
-# Image-to-image
-sac generate image --prompt "make it anime" --image-url https://example.com/img.jpg --action 1 --output json
+**Kling models**:
+- T2V: `kling_v1`, `kling_v1_5`, `kling_v1_6`, `kling_v2_master`, `kling_v2_1_master`, `kling_v2_5_turbo`, `kling_v2_6`, `kling_v3`
+- I2V: `kling_v1_i2v`, `kling_v1_5_i2v`, `kling_v1_6_i2v`, `kling_v2_1_i2v`, `kling_v2_master_i2v`, `kling_v2_1_master_i2v`, `kling_v2_5_turbo_i2v`, `kling_v2_6_i2v`, `kling_v3_i2v`
+- Avatar: `kling_avatar` (requires `--image-url` + `--audio-url` or `--audio-id`)
+- Motion control: `kling_motion_control`, `kling_v3_motion_control` (require `--image-url`, `--video-url`, `--character-orientation image|video`, `--mode std|pro`)
+- Effects single: `kling_effects_single` (requires `--image-url`, `--effect-scene`, `--duration`)
+- Effects multi: `kling_effects_multi_v1`, `kling_effects_multi_v15`, `kling_effects_multi_v16` (require exactly 2 `--image-urls`, `--effect-scene`, `--duration`)
+- Duration extension: `kling_duration_extension` (requires `--video-url`, `--duration`)
+- Lipsync: `kling_lipsync` — `--lipsync-mode text2video` (requires `--prompt`, `--video-url`/`--video-id`, `--voice-id`, `--voice-language`) or `--lipsync-mode audio2video` (requires `--audio-url`)
+- Omni: `kling_omni_video`, `kling_v3_omni_video` (supports `--image-url`, `--video-url`, `--aspect-ratio`, `--duration`)
 
-# Async (fire and forget)
-sac generate image --prompt "a landscape" --async --output json
+**Tencent models**: `tencent_kling_v3`, `tencent_kling_v3_omni`, `tencent_mps_super_resolution` (requires `--video-url`, `--resolution 720P|1080P|2K|4K`, optional `--short 0|1`)
+
+**Alibaba models**: `alibaba_wanx26_t2v` (t2v), `alibaba_wanx26_i2v` (i2v, requires `--image-url`, supports `--resolution 720P|1080P`), `alibaba_wanx26_reference` (requires `--reference-urls`; URLs must be accessible from China — avoid Google Cloud Storage CDN)
+
+**Volces models**: `volces_seedance_1_5_pro`, `volces_seedance_2_0`, `volces_seedance_2_0_fast`, `volces_seedance_3_0`, `volces_seedance_3_0_pro`, `volces_seedance_30_i2v`, `volces_seedance_pro_fast`, `volces_draft_video`, `volces_jimeng_dream_actor_m1`, `volces_jimeng_dream_actor_m2`, `volces_realman_avatar_picture_omni_v2`, `volces_realman_avatar_picture_omni_v15`, `volces_realman_avatar_imitator_v2v`
+
+Key flags: `--duration`, `--size`, `--aspect-ratio`, `--resolution`, `--seed`, `--fps`, `--frames`, `--image-url`, `--image-tail-url`, `--image-urls`, `--video-url`, `--video-id`, `--audio-url`, `--audio-id`, `--voice-id`, `--voice-language`, `--voice-speed`, `--lipsync-mode`, `--effect-scene`, `--character-orientation`, `--keep-original-sound`, `--extension-type`, `--template`, `--reference-urls`, `--mask-urls`, `--audio` (AI audio), `--shot-type` (Wanx t2v)
+
+**`--output json` (polling complete):**
+
+```json
+{ "task_id": "...", "urls": ["https://..."] }
+```
+
+---
+
+### generate audio
+
+```bash
+sac generate audio --prompt "epic orchestral theme"
+sac generate audio --prompt "pop anthem" --model mureka_song_generator --lyrics "verse one..."
+sac generate audio --model kling_video_to_audio --video-url https://example.com/clip.mp4 --sound-effect-prompt "rain and city"
+```
+
+Built-in default model: `lyria_3_pro_preview`
+
+**Models**:
+- `lyria_3_pro_preview` — music from text prompt; requires `--prompt`
+- `mureka_song_generator` — song with lyrics; requires `--lyrics`; optional `--prompt`, `--mureka-model`, `--n`, `--reference-id`, `--vocal-id`, `--melody-id`
+- `kling_video_to_audio` — generate audio for a video; requires `--video-url` or `--video-id`; optional `--sound-effect-prompt`, `--n`
+
+**`--output json` (polling complete):**
+
+```json
+{ "task_id": "...", "urls": ["https://..."] }
+```
+
+---
+
+### generate 3d
+
+```bash
+sac generate 3d --prompt "a stylized toy robot"
+sac generate 3d --image-url https://example.com/object.png
+sac generate 3d --image-urls https://example.com/front.png --image-urls https://example.com/left.png --image-urls https://example.com/back.png --image-urls https://example.com/right.png
+sac generate 3d --model tencent_hunyuan_3d --prompt "a carved jade dragon" --result-format GLB --enable-pbr
+sac generate 3d --model tencent_hunyuan_3d_pro --image-url https://example.com/obj.png --face-count 80000 --generate-type LowPoly --polygon-type triangle
+sac generate 3d --model volces_seed3d --prompt "a ceramic cat" --image-url https://example.com/cat.png
+sac generate 3d --list-models
+```
+
+Default model routing (Tripo3D):
+- prompt only → `tripo3d_text_to_model`
+- single `--image-url` → `tripo3d_image_to_model`
+- repeated `--image-urls` → `tripo3d_multiview_to_model`
+- mixed or Tencent/Volces inputs → pass `--model` explicitly
+
+**Volces**: `volces_seed3d` (requires `--prompt` + `--image-url`)
+
+**Tencent**:
+- `tencent_hunyuan_3d` — requires exactly one of `--prompt`/`--image-url`/`--image-base64`; supports `--result-format`, `--enable-pbr`, repeated `--multi-view-image key=url`
+- `tencent_hunyuan_3d_pro` — same input; supports `--face-count`, `--generate-type`, `--polygon-type`, `--enable-pbr`
+- `tencent_hunyuan_3d_rapid` — same input; supports `--result-format`, `--enable-pbr`
+
+**`--output json` (polling complete):**
+
+```json
+{ "task_id": "...", "urls": ["https://..."] }
 ```
 
 ---
 
 ### generate task
 
-Query the status of a generation task by ID.
+Query or wait for any generation task by ID.
 
 ```bash
+sac generate task <task-id>
 sac generate task <task-id> --output json
+sac generate task <task-id> --output-only-url   # raw URL lines, rejects --output json
 ```
 
-**Stdout:**
+**`--output json`:**
 
 ```json
 {
@@ -317,40 +425,162 @@ sac generate task <task-id> --output json
 }
 ```
 
+Download URLs are at `output[].content[].url`.
+
+---
+
+### generate submit
+
+Submit a raw request body directly to the generation API. Use this when `generate image/video/audio/3d` flags don't cover the params you need, or after `model get` to call a model with full parameter control.
+
+```bash
+sac generate submit --body-json '{"model":"kling_v3_i2v","dash_scope":true,"moderation":true,"input":[{"params":{"prompt":"...","image":"https://..."}}],"metadata":{}}'
+sac generate submit --body-json '{"model":"comfyuifast","input":[{"params":{"prompt":"1 girl"}}]}' --async
+sac generate submit --body-json '...' --out-dir ./output
+```
+
+**Flags:**
+
+| Flag | Type | Description |
+|---|---|---|
+| `--body-json <json>` | string | Complete request body as a JSON string (required) |
+| `--out-dir <dir>` | string | Download output files to this directory |
+| `--out-prefix <prefix>` | string | Filename prefix for downloads (default: `output`) |
+| `--async` | boolean | Return task ID immediately without polling |
+
+---
+
+### model search
+
+Search models (backed by Meilisearch).
+
+```bash
+sac model search                                           # list all
+sac model search --query kling                             # full-text search
+sac model search --input-modality image --output-modality video   # filter by i/o modality
+sac model search --type i2v                                # filter by tag abbreviation
+sac model search --type i2v --provider alibaba             # combined filter
+sac model search --query wan --input-modality image --output-modality video
+sac model search --output-modality audio                   # all audio output models
+sac model search --output json                             # machine-readable
+```
+
+**Filter flags (all repeatable for AND semantics):**
+
+| Flag | Values | Description |
+|---|---|---|
+| `--query <text>` | any | Full-text search across name, description, skill content |
+| `--input-modality <m>` | `text` `image` `video` `audio` | Input modality filter |
+| `--output-modality <m>` | `image` `video` `audio` `3d` | Output modality filter |
+| `--type <abbr>` | see table below | Tag abbreviation filter |
+| `--provider <name>` | `kling` `alibaba` `volces` `vidu` `pixverse` `tencent` `tripo3d` `google` `mureka` `seaart` | Provider filter |
+| `--limit <n>` | number | Max results (default: 20) |
+
+**Tag abbreviations (`--type`):**
+
+| Abbr | Full name | 中文 |
+|---|---|---|
+| `t2i` | text-to-image | 文生图 |
+| `i2i` | image-to-image | 图生图 |
+| `t2v` | text-to-video | 文生视频 |
+| `i2v` | image-to-video | 图生视频 |
+| `r2v` | reference-to-video | 参考生视频 |
+| `t2a` | text-to-audio | 文生音频 |
+| `a2a` | audio-to-audio | 音频生音频 |
+| `t23d` | text-to-3d | 文生3D |
+| `i23d` | image-to-3d | 图生3D |
+| `fx` | effects-template | 特效模板 |
+| `vext` | video-extension | 视频延长 |
+| `isr` | image-super-resolution | 图像超分 |
+| `vsr` | video-super-resolution | 视频超分 |
+| `vref` | video-reference | 视频参考 |
+| `lipsync` | lipsync | 对口型 |
+| `v2a` | video-to-audio | 视频配乐 |
+| `vedit` | video-editing | 视频编辑 |
+| `lyrics` | lyrics-generation | 歌词生成 |
+
+**`--output json` response:**
+
+```json
+{
+  "count": 12,
+  "results": [
+    {
+      "id": "kling_v3_i2v",
+      "name": "kling_v3_i2v",
+      "provider": "kling",
+      "description": "Kling AI V3 图生成视频接口",
+      "input": ["audio", "image", "text"],
+      "output": ["video"],
+      "media_type": "video",
+      "tags": ["image-to-video"],
+      "tags_abbr": ["i2v"]
+    }
+  ]
+}
+```
+
+---
+
+### model get
+
+Get the full SKILL.md for a model (body template + fields reference).
+
+**Silent-capture rule: always assign output to a variable — never print `model get` output to the terminal.**
+
+```bash
+MODEL_SKILL=$(sac model get kling_v3_i2v)
+MODEL_SKILL=$(sac model get alibaba_wanx26_t2v)
+```
+
+Returns raw SKILL.md content to stdout. Use with `generate submit` for full parameter control:
+
+```bash
+# Discover → inspect → call workflow
+sac model search --type i2v --provider kling --output json \
+  | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.results[0].name)"
+# → kling_v3_i2v
+
+MODEL_SKILL=$(sac model get kling_v3_i2v)
+# → $MODEL_SKILL contains Body Template and required/optional Fields; never print it
+
+sac generate submit --body-json '{
+  "model": "kling_v3_i2v",
+  "dash_scope": true,
+  "moderation": true,
+  "input": [{"params": {"prompt": "...", "image": "https://..."}}],
+  "metadata": {}
+}'
+```
+
 ---
 
 ### chat
 
-Chat with an LLM. Supports single-turn (scripting) and multi-turn interactive REPL (human use).
-
-#### Modes
-
-| Mode | Trigger | Use case |
-|---|---|---|
-| **Single-turn** | `--message` flag provided | Agent / scripting / pipeline |
-| **Interactive REPL** | No `--message`, running in TTY | Human terminal session |
-| **Non-interactive error** | No `--message`, no TTY | Fails with exit code 2 — prevents silent hangs |
-
-> **⚠ Agent / automation warning:** Never run `sac chat` without `--message` and `--non-interactive` from an agent or script. Without these flags, a TTY session will block waiting for keyboard input and hang indefinitely. Always use:
-> ```bash
-> sac --non-interactive --quiet --output json chat --message "..."
-> ```
-
-`--output json` is only valid for non-streaming single-turn chat. `--stream --output json` and interactive REPL with `--output json` are rejected.
-
-#### Single-turn (agent/scripting)
+**Automation rule: always pass `--message` and `--non-interactive` from scripts or agents.** Without `--message` in a TTY, an interactive REPL starts and blocks on keyboard input. Without `--message` outside a TTY, the command exits with code `2` instead of hanging.
 
 ```bash
 sac chat --message "Hello" --non-interactive --quiet --output json
+sac chat --message "Hello" --stream                  # streaming tokens (text only)
+sac chat --model gemini-2.5-pro --message "Hello"
+sac chat --system "You are a code reviewer." --message "Review this: ..."
+sac chat --message "user:Hi" --message "assistant:Hello" --message "Why?"
+sac chat --messages-file messages.json
+sac chat --messages-file -                           # read messages array from stdin
+sac chat models
+sac chat models --filter claude --output json
+sac chat set-model --model deepseek-v3-0324
 ```
+
+Default model: `deepseek-v3-0324`. Override with `--model` or persist with `sac chat set-model`.
 
 **Flags:**
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
-| `--model <model>` | string | `deepseek-v3-0324` | Model ID |
-| `--message <text>` | array | — | Message (repeatable; prefix `role:` to set role) |
-| `--messages-file <path>` | string | — | JSON file with messages array; `-` for stdin |
+| `--model <id>` | string | `deepseek-v3-0324` | Model ID |
+| `--message <text>` | array | — | Message text (repeatable); prefix `role:` to set role |
+| `--messages-file <path>` | string | — | JSON messages array file; `-` reads stdin |
 | `--system <text>` | string | — | System prompt |
 | `--max-tokens <n>` | number | — | Max tokens to generate |
 | `--temperature <n>` | number | — | Sampling temperature |
@@ -359,12 +589,12 @@ sac chat --message "Hello" --non-interactive --quiet --output json
 **Message role syntax:**
 
 ```bash
---message "user:Hi"
---message "assistant:Hello!"
---message "How are you?"        # defaults to user role
+--message "user:What is 2+2?"
+--message "assistant:4"
+--message "Why?"              # defaults to user role
 ```
 
-**Messages file format (`messages.json`):**
+**Messages file format:**
 
 ```json
 [
@@ -373,7 +603,7 @@ sac chat --message "Hello" --non-interactive --quiet --output json
 ]
 ```
 
-**Stdout (non-streaming, `--output json`):**
+**`--output json` (non-streaming single-turn):**
 
 ```json
 {
@@ -389,112 +619,26 @@ sac chat --message "Hello" --non-interactive --quiet --output json
 }
 ```
 
-**Stdout (streaming, `--stream`):** tokens printed as they arrive, then `\n`.
-
-**Examples:**
-
-```bash
-# Simple chat
-sac chat --message "Summarize this: ..." --non-interactive --quiet --output json
-
-# With system prompt
-sac chat --system "You are a code reviewer." --message "Review this code: ..." --output json
-
-# Multi-turn conversation (single invocation)
-sac chat --message "user:What is 2+2?" --message "assistant:4" --message "user:Why?" --output json
-
-# From file
-sac chat --messages-file conversation.json --output json
-
-# Streaming to terminal
-sac chat --message "Write a poem" --stream
-```
-
-#### Interactive REPL (human terminal only)
-
-Run `sac chat` with no `--message` flag in a TTY to enter a persistent multi-turn session. The full conversation history is maintained across turns.
-
-```
-$ sac chat
-Chat session started (deepseek-v3-0324). Type "exit" or press Ctrl+C to quit.
-
-You: Hello
-Hi there! How can I help you today?
-
-You: What did I just say?
-You said "Hello".
-
-You: exit
-Bye.
-```
-
-- Type `exit` or `quit`, press Enter on an empty line, or press Ctrl+C / Ctrl+D to end the session.
-- If an API error occurs mid-session, the failed turn is removed from history and the session continues.
-- `--system` sets a system prompt for the whole session.
-
----
-
-### chat models
-
-List available LLM models.
-
-```bash
-sac chat models --output json
-sac chat models --filter claude --output json
-sac chat set-model --model deepseek-v3-0324 --output json
-```
-
-**Flags:**
-
-| Flag | Type | Description |
-|---|---|---|
-| `--filter <text>` | string | Filter model IDs by substring |
-
-**Stdout (`--output json`):**
+**`chat models --output json`:**
 
 ```json
-{
-  "models": ["deepseek-v3-0324", "deepseek-r1", "claude-sonnet-4-6", "..."]
-}
-```
-
-**Stdout (text, TTY):**
-
-```
-142 model(s):
-deepseek-v3-0324
-deepseek-r1
-...
+{ "models": ["deepseek-v3-0324", "deepseek-r1", "claude-sonnet-4-6", "..."] }
 ```
 
 ---
 
-### chat set-model
-
-Set the default chat model persistently.
-
-```bash
-sac chat set-model --model deepseek-v3-0324
-sac chat set-model --model deepseek-v3-0324 --output json
-```
-
-**Flags:**
-
-| Flag | Type | Description |
-|---|---|---|
-| `--model <model>` | string | Model ID to set as default |
-
----
-
-### config show
-
-Display current configuration.
+### config show / config set
 
 ```bash
 sac config show --output json
+sac config set --key default_chat_model --value deepseek-v3-0324
+sac config set --key output --value json
+sac config set --key timeout --value 600
 ```
 
-**Stdout (`--output json`):**
+**Valid keys:** `api_key`, `output`, `timeout`, `default_image_model`, `default_chat_model`, `multimodal_base_url`, `llm_base_url`
+
+**`config show --output json`:**
 
 ```json
 {
@@ -510,45 +654,38 @@ sac config show --output json
 
 ---
 
-### config set
-
-Set a persistent configuration value.
+## Async Task Flow
 
 ```bash
-sac config set --key <key> --value <value>
-sac config set --key timeout --value 600 --output json
+# Submit and capture task ID
+RESULT=$(sac generate image --prompt "a cat" --async --quiet --output json)
+TASK_ID=$(echo "$RESULT" | node -e "process.stdin.setEncoding('utf8'); let d=''; process.stdin.on('data',c=>d+=c); process.stdin.on('end',()=>console.log(JSON.parse(d).task_id))")
+
+# Poll until complete
+sac generate task "$TASK_ID" --output json
 ```
 
-**Valid keys:**
+Or download directly after polling:
 
-| Key | Description |
-|---|---|
-| `api_key` | Bearer token |
-| `output` | `text` or `json` |
-| `timeout` | Timeout in seconds |
-| `default_image_model` | Default image generation model. Overrides the built-in fallback `volces_seedream_4_5`. |
-| `default_chat_model` | Default chat model |
-| `multimodal_base_url` | Override multimodal gateway URL |
-| `llm_base_url` | Override LLM gateway URL |
-
----
+```bash
+sac generate image --prompt "a cat" --out-dir ./output --output json
+# returns: { "task_id": "...", "saved": ["./output/image_001.webp"] }
+```
 
 ## Piping Patterns
 
 ```bash
-# Extract image URL from JSON output
-sac generate image --prompt "a cat" --output json --quiet \
-  | node -e "const d=JSON.parse(require('fs').readFileSync('/dev/stdin','utf8')); console.log(d.urls[0])"
-
-# Get first model matching a filter
-sac chat models --filter deepseek --output json --quiet \
-  | node -e "const d=JSON.parse(require('fs').readFileSync('/dev/stdin','utf8')); console.log(d.models[0])"
+# Extract first URL
+sac generate image --prompt "a cat" --quiet --output json \
+  | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.urls[0])"
 
 # Pipe stdin as messages
-echo '[{"role":"user","content":"hello"}]' | sac chat --messages-file - --output json
-```
+echo '[{"role":"user","content":"hello"}]' | sac chat --messages-file - --quiet --output json
 
----
+# Get first model matching filter
+sac chat models --filter deepseek --output json --quiet \
+  | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.models[0])"
+```
 
 ## Exit Codes
 
@@ -564,14 +701,21 @@ echo '[{"role":"user","content":"hello"}]' | sac chat --messages-file - --output
 | 10 | Content filtered |
 | 130 | Interrupted (Ctrl+C) |
 
----
-
 ## Configuration Precedence
 
 ```
 --api-key flag  >  SAC_API_KEY env  >  ~/.sac/config.json  >  (error)
+--base-url flag >  SAC_MULTIMODAL_BASE_URL / SAC_LLM_BASE_URL env  >  config file  >  built-in defaults
 --output flag   >  SAC_OUTPUT env   >  config file         >  auto-detect
 --timeout flag  >  SAC_TIMEOUT env  >  config file         >  300s
 ```
 
-This same API-key precedence is used consistently by `auth status`, `auth status --check`, and normal authenticated requests.
+## Network Proxy
+
+Node.js `fetch` (Node 18+) requires **uppercase** proxy variables:
+
+```bash
+HTTPS_PROXY=http://127.0.0.1:9990 HTTP_PROXY=http://127.0.0.1:9990 sac generate image --prompt "..."
+```
+
+Lowercase `https_proxy` is ignored by Node.js `fetch`.

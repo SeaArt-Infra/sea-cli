@@ -148,4 +148,40 @@ describe('auth login command', () => {
     assert.strictEqual(parsed.would_validate, true);
     assert.strictEqual(parsed.would_save, true);
   });
+
+  it('persists the explicit login key even when SAC_API_KEY is also set', async () => {
+    const server = await createMockServer({
+      routes: {
+        '/v1/generation/task/': (req) => {
+          if (req.headers.authorization === 'Bearer login-key') {
+            return jsonResponse({ message: 'task not found' }, 404);
+          }
+          return jsonResponse({ message: 'unauthorized' }, 401);
+        },
+      },
+    });
+    after(() => server.close());
+
+    const homeDir = mkdtempSync(join(tmpdir(), 'sac-login-flag-priority-'));
+    const originalHome = process.env.HOME;
+    const originalEnvKey = process.env.SAC_API_KEY;
+    process.env.HOME = homeDir;
+    process.env.SAC_API_KEY = 'env-key';
+
+    try {
+      await authLoginCommand.execute(
+        makeConfig(server.url),
+        makeFlags({ apiKey: 'login-key' }),
+      );
+
+      const saved = JSON.parse(readFileSync(join(homeDir, '.sac', 'config.json'), 'utf-8')) as { api_key?: string };
+      assert.strictEqual(saved.api_key, 'login-key');
+    } finally {
+      if (originalEnvKey === undefined) delete process.env.SAC_API_KEY;
+      else process.env.SAC_API_KEY = originalEnvKey;
+      if (originalHome === undefined) delete process.env.HOME;
+      else process.env.HOME = originalHome;
+      rmSync(homeDir, { recursive: true, force: true });
+    }
+  });
 });

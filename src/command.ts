@@ -39,7 +39,8 @@ export function defineCommand(spec: CommandSpec): Command {
 
 /** Global flags shared by all commands. */
 export const GLOBAL_OPTIONS: OptionDef[] = [
-  { flag: '--api-key <key>',              description: 'API key (Bearer token)' },
+  { flag: '--api-key <key>',              description: 'Temporary API key for this command only; auth login is the persistence path' },
+  { flag: '--base-url <url>',             description: 'Temporary gateway base URL for this command only' },
   { flag: '--output <format>',            description: 'Output format: text, json' },
   { flag: '--timeout <seconds>',          description: 'Request timeout', type: 'number' },
   { flag: '--quiet',                      description: 'Suppress non-essential output', type: 'boolean' },

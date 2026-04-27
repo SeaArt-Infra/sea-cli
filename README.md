@@ -313,7 +313,8 @@ sac config set --key timeout --value 600
 
 | Flag | Description |
 |---|---|
-| `--api-key <token>` | Bearer token (overrides config and env) |
+| `--api-key <token>` | Temporary bearer token for this command only; does not persist. Exception: `sac auth login --api-key ...` validates and saves it to config |
+| `--base-url <url>` | Temporary gateway base URL for this command only; does not persist. `https://host` expands to `/model` and `/llm`; `.../model` and `.../llm` are also accepted |
 | `--output json\|text` | Output format (default: auto-detect by TTY) |
 | `--timeout <seconds>` | Request timeout (default: 300) |
 | `--quiet` | Suppress spinners and info messages |
