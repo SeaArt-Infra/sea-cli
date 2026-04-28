@@ -57,8 +57,8 @@ describe('model search command', () => {
       requestedUrl = String(input);
       return new Response(
         JSON.stringify({
-          count: 1,
-          results: [
+          estimatedTotalHits: 1,
+          hits: [
             {
               id: 'kling_v3_i2v',
               name: 'kling_v3_i2v',
@@ -88,13 +88,13 @@ describe('model search command', () => {
       }),
     );
 
-    const parsed = JSON.parse(logs.join('')) as { count: number; results: Array<{ name: string }> };
-    assert.strictEqual(parsed.count, 1);
-    assert.deepStrictEqual(parsed.results.map((item) => item.name), ['kling_v3_i2v']);
+    const parsed = JSON.parse(logs.join('')) as { estimatedTotalHits: number; hits: Array<{ name: string }> };
+    assert.strictEqual(parsed.estimatedTotalHits, 1);
+    assert.deepStrictEqual(parsed.hits.map((item) => item.name), ['kling_v3_i2v']);
 
     const url = new URL(requestedUrl);
-    assert.strictEqual(url.origin, 'http://127.0.0.1:8765');
-    assert.strictEqual(url.pathname, '/search');
+    assert.strictEqual(url.origin, 'https://api.example.com');
+    assert.strictEqual(url.pathname, '/v1/models/skill/search');
     assert.strictEqual(url.searchParams.get('q'), 'kling');
     assert.deepStrictEqual(url.searchParams.getAll('input'), ['image']);
     assert.deepStrictEqual(url.searchParams.getAll('output'), ['video']);
@@ -109,8 +109,8 @@ describe('model search command', () => {
     console.log = (msg: string) => { logs.push(msg); };
     globalThis.fetch = (async () => new Response(
       JSON.stringify({
-        count: 2,
-        results: [
+        estimatedTotalHits: 2,
+        hits: [
           {
             id: 'kling_v3_i2v',
             name: 'kling_v3_i2v',
@@ -155,7 +155,7 @@ describe('model search command', () => {
 
     console.log = (msg: string) => { logs.push(msg); };
     globalThis.fetch = (async () => new Response(
-      JSON.stringify({ count: 0, results: [] }),
+      JSON.stringify({ estimatedTotalHits: 0, hits: [] }),
       { status: 200, headers: { 'Content-Type': 'application/json' } },
     )) as typeof fetch;
 
@@ -167,7 +167,7 @@ describe('model search command', () => {
     assert.strictEqual(logs.join(''), 'No models matching "missing-model".');
   });
 
-  it('fails with a network error when the local skill server is unreachable', async () => {
+  it('fails with a network error when the gateway is unreachable', async () => {
     globalThis.fetch = (async () => {
       throw new Error('connect ECONNREFUSED');
     }) as typeof fetch;
@@ -177,14 +177,13 @@ describe('model search command', () => {
       (err: unknown) => {
         assert.ok(err instanceof CLIError);
         assert.strictEqual(err.exitCode, ExitCode.NETWORK);
-        assert.match(err.message, /Cannot reach skill server/);
-        assert.match(err.hint ?? '', /model_skills_server\.py/);
+        assert.match(err.message, /Cannot reach gateway/);
         return true;
       },
     );
   });
 
-  it('fails clearly when the skill server returns a non-2xx response', async () => {
+  it('fails clearly when the gateway returns a non-2xx response', async () => {
     globalThis.fetch = (async () => new Response(
       JSON.stringify({ error: 'boom' }),
       { status: 503, headers: { 'Content-Type': 'application/json' } },
@@ -195,6 +194,7 @@ describe('model search command', () => {
       (err: unknown) => {
         assert.ok(err instanceof CLIError);
         assert.strictEqual(err.exitCode, ExitCode.GENERAL);
+        assert.match(err.message, /Gateway error/);
         assert.match(err.message, /HTTP 503/);
         return true;
       },

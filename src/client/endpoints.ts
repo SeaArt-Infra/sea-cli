@@ -27,3 +27,17 @@ export function chatEndpoint(config: Config): string {
 export function modelsEndpoint(config: Config): string {
   return `${config.llmBaseUrl}/v1/models`;
 }
+
+/**
+ * GET /v1/models/skill/search — search models via Meilisearch
+ */
+export function modelSkillSearchEndpoint(config: Config, params: URLSearchParams): string {
+  return `${config.multimodalBaseUrl}/v1/models/skill/search?${params.toString()}`;
+}
+
+/**
+ * GET /v1/models/skill/{model} — get SKILL.md content for a model
+ */
+export function modelSkillGetEndpoint(config: Config, model: string): string {
+  return `${config.multimodalBaseUrl}/v1/models/skill/${encodeURIComponent(model)}`;
+}

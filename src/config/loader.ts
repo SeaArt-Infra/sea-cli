@@ -1,8 +1,6 @@
 import { readFileSync, writeFileSync, renameSync, existsSync } from 'fs';
 import {
   parseConfigFile,
-  MULTIMODAL_BASE_URL,
-  LLM_BASE_URL,
   type Config,
   type ConfigFile,
 } from './schema';
@@ -66,21 +64,17 @@ export function loadConfig(flags: GlobalFlags): Config {
 
   const apiKey = flags.apiKey as string | undefined;
   const fileApiKey = file.api_key;
-  const baseUrl = flags.baseUrl as string | undefined;
 
-  const derivedBaseUrls = baseUrl ? deriveBaseUrls(baseUrl) : null;
+  // Resolve base URL: flag --base-url > env SAC_BASE_URL > config file base_url
+  // May be empty — callers that need a URL will validate before use.
+  const rawBaseUrl = (flags.baseUrl as string | undefined)
+    || process.env.SAC_BASE_URL
+    || file.base_url
+    || '';
 
-  const multimodalBaseUrl = derivedBaseUrls?.multimodalBaseUrl
-    || (flags.multimodalBaseUrl as string | undefined)
-    || process.env.SAC_MULTIMODAL_BASE_URL
-    || file.multimodal_base_url
-    || MULTIMODAL_BASE_URL;
-
-  const llmBaseUrl = derivedBaseUrls?.llmBaseUrl
-    || (flags.llmBaseUrl as string | undefined)
-    || process.env.SAC_LLM_BASE_URL
-    || file.llm_base_url
-    || LLM_BASE_URL;
+  const { multimodalBaseUrl, llmBaseUrl } = rawBaseUrl
+    ? deriveBaseUrls(rawBaseUrl)
+    : { multimodalBaseUrl: '', llmBaseUrl: '' };
 
   const output: OutputFormat = detectOutputFormat(
     flags.output || process.env.SAC_OUTPUT || file.output,

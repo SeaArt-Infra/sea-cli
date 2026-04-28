@@ -59,21 +59,16 @@ describe('loadConfig temporary overrides', () => {
   });
 
   it('--base-url overrides both effective gateway base URLs for the current command only', () => {
-    const originalMultimodal = process.env.SAC_MULTIMODAL_BASE_URL;
-    const originalLlm = process.env.SAC_LLM_BASE_URL;
-    process.env.SAC_MULTIMODAL_BASE_URL = 'https://env.example.com/model';
-    process.env.SAC_LLM_BASE_URL = 'https://env.example.com/llm';
+    const originalBaseUrl = process.env.SAC_BASE_URL;
+    process.env.SAC_BASE_URL = 'https://env.example.com';
 
     try {
       const config = loadConfig(makeFlags({ baseUrl: 'https://flag.example.com' }));
       assert.strictEqual(config.multimodalBaseUrl, 'https://flag.example.com/model');
       assert.strictEqual(config.llmBaseUrl, 'https://flag.example.com/llm');
     } finally {
-      if (originalMultimodal === undefined) delete process.env.SAC_MULTIMODAL_BASE_URL;
-      else process.env.SAC_MULTIMODAL_BASE_URL = originalMultimodal;
-
-      if (originalLlm === undefined) delete process.env.SAC_LLM_BASE_URL;
-      else process.env.SAC_LLM_BASE_URL = originalLlm;
+      if (originalBaseUrl === undefined) delete process.env.SAC_BASE_URL;
+      else process.env.SAC_BASE_URL = originalBaseUrl;
     }
   });
 
@@ -92,8 +87,7 @@ describe('loadConfig temporary overrides', () => {
     mkdirSync(sacDir, { recursive: true });
     writeFileSync(configPath, JSON.stringify({
       api_key: 'saved-key',
-      multimodal_base_url: 'https://saved.example.com/model',
-      llm_base_url: 'https://saved.example.com/llm',
+      base_url: 'https://saved.example.com',
     }, null, 2));
     process.env.HOME = homeDir;
 
@@ -109,13 +103,11 @@ describe('loadConfig temporary overrides', () => {
 
       const persisted = JSON.parse(readFileSync(configPath, 'utf8')) as {
         api_key: string;
-        multimodal_base_url: string;
-        llm_base_url: string;
+        base_url: string;
       };
       assert.deepStrictEqual(persisted, {
         api_key: 'saved-key',
-        multimodal_base_url: 'https://saved.example.com/model',
-        llm_base_url: 'https://saved.example.com/llm',
+        base_url: 'https://saved.example.com',
       });
     } finally {
       if (originalHome === undefined) delete process.env.HOME;

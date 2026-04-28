@@ -300,6 +300,103 @@ describe('generate video command', () => {
     assert.strictEqual(params.callback_url, 'https://example.com/callback');
   });
 
+  it('supports minimax_t2v_01 dry-run with fixed-option overrides', async () => {
+    const parsed = await captureJson(() =>
+      generateVideoCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'minimax_t2v_01',
+          prompt: 'a paper airplane glides through golden sunlight',
+          duration: 6,
+          resolution: '720P',
+          promptOptimizer: 'false',
+          callbackUrl: 'https://example.com/minimax-video',
+          watermark: true,
+          dryRun: true,
+        }),
+      ),
+    );
+
+    const params = parsed.request.input[0].params;
+    assert.strictEqual(parsed.request.model, 'minimax_t2v_01');
+    assert.strictEqual(params.prompt, 'a paper airplane glides through golden sunlight');
+    assert.strictEqual(params.duration, 6);
+    assert.strictEqual(params.resolution, '720P');
+    assert.strictEqual(params.prompt_optimizer, false);
+    assert.strictEqual(params.callback_url, 'https://example.com/minimax-video');
+    assert.strictEqual(params.aigc_watermark, true);
+  });
+
+  it('rejects unsupported duration-resolution combinations for minimax_hailuo_02', async () => {
+    await assert.rejects(
+      () => generateVideoCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'minimax_hailuo_02',
+          prompt: 'city lights reflected on wet pavement',
+          duration: 10,
+          resolution: '1080P',
+          dryRun: true,
+        }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('--duration 10'));
+        assert.ok(err.message.includes('768P'));
+        return true;
+      },
+    );
+  });
+
+  it('supports minimax_hailuo_23_fast_i2v dry-run', async () => {
+    const parsed = await captureJson(() =>
+      generateVideoCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'minimax_hailuo_23_fast_i2v',
+          imageUrl: 'https://example.com/frame.png',
+          prompt: 'gentle camera push toward the subject',
+          duration: 10,
+          resolution: '768P',
+          promptOptimizer: 'true',
+          fastPretreatment: true,
+          callbackUrl: 'https://example.com/minimax-i2v',
+          watermark: true,
+          dryRun: true,
+        }),
+      ),
+    );
+
+    const params = parsed.request.input[0].params;
+    assert.strictEqual(parsed.request.model, 'minimax_hailuo_23_fast_i2v');
+    assert.strictEqual(params.first_frame_image, 'https://example.com/frame.png');
+    assert.strictEqual(params.prompt, 'gentle camera push toward the subject');
+    assert.strictEqual(params.duration, 10);
+    assert.strictEqual(params.resolution, '768P');
+    assert.strictEqual(params.prompt_optimizer, true);
+    assert.strictEqual(params.fast_pretreatment, true);
+    assert.strictEqual(params.callback_url, 'https://example.com/minimax-i2v');
+    assert.strictEqual(params.aigc_watermark, true);
+  });
+
+  it('requires --image-url for minimax_i2v_01_director', async () => {
+    await assert.rejects(
+      () => generateVideoCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'minimax_i2v_01_director',
+          prompt: '[推进] toward the subject',
+          dryRun: true,
+        }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('--image-url'));
+        return true;
+      },
+    );
+  });
+
   it('supports vidu_q2 dry-run with off-peak', async () => {
     const parsed = await captureJson(() =>
       generateVideoCommand.execute(

@@ -12,8 +12,7 @@ const VALID_KEYS = [
   'timeout',
   'default_image_model',
   'default_chat_model',
-  'multimodal_base_url',
-  'llm_base_url',
+  'base_url',
 ];
 
 export default defineCommand({
@@ -29,6 +28,7 @@ export default defineCommand({
     'sac config set --key timeout --value 600',
     'sac config set --key default_image_model --value sdxl',
     'sac config set --key default_chat_model --value deepseek-v3-0324',
+    'sac config set --key base_url --value https://gateway.example.com',
   ],
   async run(config: Config, flags: GlobalFlags) {
     const key = flags.key as string | undefined;
@@ -54,6 +54,10 @@ export default defineCommand({
       if (isNaN(num) || num <= 0) {
         throw new CLIError(`Invalid timeout "${value}". Must be a positive number.`, ExitCode.USAGE);
       }
+    }
+
+    if (key === 'base_url' && !value.startsWith('http')) {
+      throw new CLIError(`Invalid URL "${value}". Must start with http or https.`, ExitCode.USAGE);
     }
 
     const format = detectOutputFormat(config.output);

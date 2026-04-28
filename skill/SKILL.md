@@ -10,12 +10,12 @@ description: Use sac (SeaArt CLI) to generate images, video, audio, and 3D asset
 ### Installation
 
 ```bash
-npm install -g git+https://gitlab.internal.ops.haiyiai.tech/seaart-infra/seaart_cli.git
+npm install -g git+https://github.com/SeaVerseAI/sea-cli.git
 ```
 
 ### Keeping Up to Date
 
-Run `sac --version` — if a newer tag exists on GitLab, the CLI will print an update notice to stderr:
+Run `sac --version` — if a newer tag exists on GitHub, the CLI will print an update notice to stderr:
 
 ```
   Update available: 0.1.0 → 0.2.0
@@ -308,6 +308,8 @@ sac generate video --prompt "commercial" --model vidu_q3_reference --image-urls 
 sac generate video --prompt "commercial" --model alibaba_wanx26_reference --reference-urls https://example.com/img.jpg
 sac generate video --prompt "a fox in snow" --model volces_seedance_3_0 --resolution 720p
 sac generate video --model volces_seedance_30_i2v --image-url https://example.com/first.jpg --prompt "slow push"
+sac generate video --prompt "cinematic city at night" --model minimax_hailuo_02 --duration 10 --resolution 768P --prompt-optimizer false
+sac generate video --model minimax_hailuo_23_fast_i2v --image-url https://example.com/first.jpg --prompt "gentle push in"
 sac generate video --list-models
 ```
 
@@ -348,6 +350,8 @@ Key flags: `--duration`, `--size`, `--aspect-ratio`, `--resolution`, `--seed`, `
 sac generate audio --prompt "epic orchestral theme"
 sac generate audio --prompt "pop anthem" --model mureka_song_generator --lyrics "verse one..."
 sac generate audio --model kling_video_to_audio --video-url https://example.com/clip.mp4 --sound-effect-prompt "rain and city"
+sac generate audio --prompt "indie folk, wistful, warm guitar" --model minimax_music_25_plus --instrumental --format wav
+sac generate audio --prompt "你好，这是一段旁白" --model minimax_t2a --voice-id female-chengshu --voice-speed 1.1 --output-format url
 ```
 
 Built-in default model: `lyria_3_pro_preview`
@@ -356,6 +360,9 @@ Built-in default model: `lyria_3_pro_preview`
 - `lyria_3_pro_preview` — music from text prompt; requires `--prompt`
 - `mureka_song_generator` — song with lyrics; requires `--lyrics`; optional `--prompt`, `--mureka-model`, `--n`, `--reference-id`, `--vocal-id`, `--melody-id`
 - `kling_video_to_audio` — generate audio for a video; requires `--video-url` or `--video-id`; optional `--sound-effect-prompt`, `--n`
+- `minimax_music_25`, `minimax_music_25_plus` — MiniMax music generation; supports `--lyrics`, `--lyrics-optimizer`, `--instrumental`, `--sample-rate`, `--bitrate`, `--format`
+- `minimax_music_generation` — MiniMax music generation with required `--minimax-model`
+- `minimax_t2a` — MiniMax text-to-speech; supports `--minimax-model`, `--voice-id`, `--voice-speed`, `--voice-volume`, `--voice-pitch`, `--voice-emotion`, `--sample-rate`, `--bitrate`, `--format`, `--channel`, `--output-format`
 
 **`--output json` (polling complete):**
 
@@ -503,8 +510,8 @@ sac model search --output json                             # machine-readable
 
 ```json
 {
-  "count": 12,
-  "results": [
+  "estimatedTotalHits": 12,
+  "hits": [
     {
       "id": "kling_v3_i2v",
       "name": "kling_v3_i2v",
@@ -538,7 +545,7 @@ Returns raw SKILL.md content to stdout. Use with `generate submit` for full para
 ```bash
 # Discover → inspect → call workflow
 sac model search --type i2v --provider kling --output json \
-  | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.results[0].name)"
+  | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.hits[0].name)"
 # → kling_v3_i2v
 
 MODEL_SKILL=$(sac model get kling_v3_i2v)
@@ -636,14 +643,13 @@ sac config set --key output --value json
 sac config set --key timeout --value 600
 ```
 
-**Valid keys:** `api_key`, `output`, `timeout`, `default_image_model`, `default_chat_model`, `multimodal_base_url`, `llm_base_url`
+**Valid keys:** `api_key`, `output`, `timeout`, `default_image_model`, `default_chat_model`, `base_url`
 
 **`config show --output json`:**
 
 ```json
 {
-  "multimodal_base_url": "https://openresty-gateway.api.seaart.ai/model",
-  "llm_base_url": "https://openresty-gateway.api.seaart.ai/llm",
+  "base_url": "https://openresty-gateway.api.seaart.ai",
   "output": "json",
   "timeout": 300,
   "config_file": "/Users/you/.sac/config.json",
@@ -705,7 +711,7 @@ sac chat models --filter deepseek --output json --quiet \
 
 ```
 --api-key flag  >  SAC_API_KEY env  >  ~/.sac/config.json  >  (error)
---base-url flag >  SAC_MULTIMODAL_BASE_URL / SAC_LLM_BASE_URL env  >  config file  >  built-in defaults
+--base-url flag >  SAC_BASE_URL env  >  config file  >  built-in defaults
 --output flag   >  SAC_OUTPUT env   >  config file         >  auto-detect
 --timeout flag  >  SAC_TIMEOUT env  >  config file         >  300s
 ```

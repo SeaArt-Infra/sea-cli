@@ -1,14 +1,13 @@
 import { defineCommand } from '../../command';
 import { CLIError } from '../../errors/base';
 import { ExitCode } from '../../errors/codes';
+import { modelSkillGetEndpoint } from '../../client/endpoints';
 import type { Config } from '../../config/schema';
 import type { GlobalFlags } from '../../types/flags';
 
-const SKILLS_BASE = 'http://127.0.0.1:8765';
-
 export default defineCommand({
   name: 'model get',
-  description: 'Get the SKILL.md for a model from the local skill server',
+  description: 'Get the SKILL.md for a model',
   usage: 'sac model get <model>',
   options: [],
   examples: [
@@ -23,12 +22,11 @@ export default defineCommand({
 
     let res: Response;
     try {
-      res = await fetch(`${SKILLS_BASE}/query?model=${encodeURIComponent(model)}`);
+      res = await fetch(modelSkillGetEndpoint(config, model));
     } catch {
       throw new CLIError(
-        'Cannot reach local skill server at http://127.0.0.1:8765.',
+        `Cannot reach gateway at ${config.multimodalBaseUrl}.`,
         ExitCode.NETWORK,
-        'Start it with: python3 model_skills_server.py',
       );
     }
 
@@ -36,7 +34,7 @@ export default defineCommand({
       throw new CLIError(`Model "${model}" not found.`, ExitCode.GENERAL, 'Run: sac model search to list available models');
     }
     if (!res.ok) {
-      throw new CLIError(`Skill server error: HTTP ${res.status}`, ExitCode.GENERAL);
+      throw new CLIError(`Gateway error: HTTP ${res.status}`, ExitCode.GENERAL);
     }
 
     const text = await res.text();

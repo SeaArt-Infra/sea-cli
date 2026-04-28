@@ -7,6 +7,8 @@ import { checkForUpdate } from './updater';
 import { resolveApiKey } from './auth/resolver';
 import { setEffectiveOutputFormat } from './output/state';
 import { CLI_VERSION } from './version';
+import { CLIError } from './errors/base';
+import { ExitCode } from './errors/codes';
 
 // Handle Ctrl+C gracefully
 process.on('SIGINT', () => {
@@ -30,6 +32,16 @@ const NO_AUTH_SETUP = [
   ['update'],
   ['model', 'search'],
   ['model', 'get'],
+];
+
+// Commands that don't require a configured base URL
+const NO_BASE_URL_REQUIRED = [
+  ['auth', 'login'],
+  ['auth', 'logout'],
+  ['auth', 'status'],
+  ['config', 'show'],
+  ['config', 'set'],
+  ['update'],
 ];
 
 async function main() {
@@ -69,6 +81,21 @@ async function main() {
 
   if (needsAuthSetup && !config.dryRun) {
     resolveApiKey(config);
+  }
+
+  // Check base URL for commands that need it
+  const needsBaseUrl = !NO_BASE_URL_REQUIRED.some(
+    (cmd) => cmd.every((c, i) => commandPath[i] === c),
+  );
+
+  if (needsBaseUrl && !config.multimodalBaseUrl && !config.dryRun) {
+    throw new CLIError(
+      'Gateway base URL is not configured.',
+      ExitCode.USAGE,
+      'Set it via: sac auth login --api-key <key> --base-url <url>\n' +
+      'Or:         sac config set --key base_url --value <url>\n' +
+      'Or:         export SAC_BASE_URL=<url>',
+    );
   }
 
   await command.execute(config, flags);

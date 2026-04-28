@@ -141,4 +141,139 @@ describe('generate audio command', () => {
       },
     );
   });
+
+  it('supports minimax_music_25_plus dry-run with instrumental output settings', async () => {
+    const parsed = await captureJson(() =>
+      generateAudioCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'minimax_music_25_plus',
+          prompt: 'ambient piano, reflective, late night rain',
+          instrumental: true,
+          lyricsOptimizer: true,
+          sampleRate: 44100,
+          bitrate: 256000,
+          format: 'wav',
+          dryRun: true,
+        }),
+      ),
+    );
+
+    const params = parsed.request.input[0].params;
+    assert.strictEqual(parsed.request.model, 'minimax_music_25_plus');
+    assert.strictEqual(params.prompt, 'ambient piano, reflective, late night rain');
+    assert.strictEqual(params.is_instrumental, true);
+    assert.strictEqual(params.lyrics_optimizer, true);
+    assert.deepStrictEqual(params.audio_setting, {
+      sample_rate: 44100,
+      bitrate: 256000,
+      format: 'wav',
+    });
+  });
+
+  it('requires --minimax-model for minimax_music_generation', async () => {
+    await assert.rejects(
+      () => generateAudioCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'minimax_music_generation',
+          prompt: 'electro-pop with glossy synths',
+          dryRun: true,
+        }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('--minimax-model'));
+        return true;
+      },
+    );
+  });
+
+  it('supports minimax_t2a dry-run with nested voice settings', async () => {
+    const parsed = await captureJson(() =>
+      generateAudioCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'minimax_t2a',
+          prompt: '你好，这是一段测试旁白。',
+          minimaxModel: 'speech-2.8-hd',
+          outputFormat: 'url',
+          voiceId: 'female-chengshu',
+          voiceSpeed: 1.1,
+          voiceVolume: 1.5,
+          voicePitch: 2,
+          voiceEmotion: 'calm',
+          textNormalization: true,
+          latexRead: true,
+          sampleRate: 44100,
+          bitrate: 128000,
+          format: 'mp3',
+          channel: 2,
+          languageBoost: 'Chinese',
+          pronunciationDict: '{"tone":["燕少飞/(yan4)(shao3)(fei1)"]}',
+          voiceEffectPitch: 10,
+          voiceEffectIntensity: -5,
+          voiceEffectTimbre: 8,
+          soundEffects: 'robotic',
+          subtitleEnable: true,
+          watermark: true,
+          dryRun: true,
+        }),
+      ),
+    );
+
+    const params = parsed.request.input[0].params;
+    assert.strictEqual(parsed.request.model, 'minimax_t2a');
+    assert.strictEqual(params.model, 'speech-2.8-hd');
+    assert.strictEqual(params.text, '你好，这是一段测试旁白。');
+    assert.strictEqual(params.output_format, 'url');
+    assert.deepStrictEqual(params.voice_setting, {
+      voice_id: 'female-chengshu',
+      speed: 1.1,
+      vol: 1.5,
+      pitch: 2,
+      emotion: 'calm',
+      text_normalization: true,
+      latex_read: true,
+    });
+    assert.deepStrictEqual(params.audio_setting, {
+      sample_rate: 44100,
+      bitrate: '128000',
+      format: 'mp3',
+      channel: 2,
+    });
+    assert.deepStrictEqual(params.pronunciation_dict, {
+      tone: ['燕少飞/(yan4)(shao3)(fei1)'],
+    });
+    assert.deepStrictEqual(params.voice_modify, {
+      pitch: 10,
+      intensity: -5,
+      timbre: 8,
+      sound_effects: 'robotic',
+    });
+    assert.strictEqual(params.language_boost, 'Chinese');
+    assert.strictEqual(params.subtitle_enable, true);
+    assert.strictEqual(params.aigc_watermark, true);
+  });
+
+  it('rejects --voice-id together with --timbre-weights for minimax_t2a', async () => {
+    await assert.rejects(
+      () => generateAudioCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'minimax_t2a',
+          prompt: 'test',
+          voiceId: 'female-chengshu',
+          timbreWeights: '[{"voice_id":"female-tianmei","weight":100}]',
+          dryRun: true,
+        }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('--voice-id'));
+        assert.ok(err.message.includes('--timbre-weights'));
+        return true;
+      },
+    );
+  });
 });

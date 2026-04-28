@@ -206,6 +206,9 @@ sac generate video --model volces_seedance_30_i2v --image-url https://example.co
 # Volces actor / avatar video
 sac generate video --model volces_jimeng_dream_actor_m2 --image-url https://example.com/actor.png --video-url https://example.com/template.mp4
 sac generate video --model volces_realman_avatar_picture_omni_v15 --image-url https://example.com/avatar.png --audio-url https://example.com/voice.mp3
+# MiniMax text-to-video / image-to-video
+sac generate video --prompt "cinematic city at night" --model minimax_hailuo_02 --duration 10 --resolution 768P --prompt-optimizer false
+sac generate video --model minimax_hailuo_23_fast_i2v --image-url https://example.com/first.jpg --prompt "gentle push in" --resolution 768P
 ```
 
 **Vidu models**: `vidu_q3_pro` (t2v), `vidu_q3_pro_i2v` (i2v, requires `--image-url`), `vidu_q3_reference` (reference, requires `--image-urls`)
@@ -223,6 +226,11 @@ sac generate video --model volces_realman_avatar_picture_omni_v15 --image-url ht
 **Tencent video models**: `tencent_kling_v3`, `tencent_kling_v3_omni`, `tencent_mps_super_resolution` (`--video-url`, `--resolution 720P|1080P|2K|4K`, optional `--short 0|1`)
 
 **Alibaba Wanx models**: `alibaba_wanx26_t2v` (t2v), `alibaba_wanx26_i2v` (i2v, requires `--image-url`, supports `--resolution 720P/1080P`), `alibaba_wanx26_reference` (reference, requires `--reference-urls`)
+
+**MiniMax video models**:
+- T2V: `minimax_t2v_01`, `minimax_t2v_01_director`, `minimax_hailuo_02`
+- I2V: `minimax_i2v_01_live`, `minimax_i2v_01`, `minimax_i2v_01_director`, `minimax_hailuo_02_i2v`, `minimax_hailuo_23_fast_i2v`, `minimax_hailuo_23_i2v`
+- Key constraints: `minimax_t2v_01*` and `minimax_i2v_01*` are fixed at `6s` and `720P`; `minimax_hailuo_*` supports `--prompt-optimizer <true|false>`, optional `--fast-pretreatment`, and `10s` only on `768P`
 
 **Volces models**:
 - `volces_seedance_1_5_pro`, `volces_seedance_2_0`, `volces_seedance_2_0_fast`, `volces_seedance_3_0`, `volces_seedance_3_0_pro`, `volces_seedance_30_i2v`, `volces_seedance_pro_fast`
@@ -243,11 +251,19 @@ sac generate audio [--model <id>] --prompt "text"      # Built-in default: lyria
 sac generate audio --prompt "epic orchestral theme" --model lyria_3_pro_preview
 sac generate audio --prompt "pop anthem" --model mureka_song_generator --lyrics "verse1..."
 sac generate audio --model kling_video_to_audio --video-url https://example.com/clip.mp4 --sound-effect-prompt "rain and city ambience"
+sac generate audio --prompt "indie folk, wistful, warm guitar" --model minimax_music_25_plus --instrumental --format wav
+sac generate audio --prompt "你好，这是一段旁白" --model minimax_t2a --voice-id female-chengshu --voice-speed 1.1 --output-format url
 ```
 
 Built-in default model: `lyria_3_pro_preview`.
 
-**Models**: `lyria_3_pro_preview` (music generation from prompt), `mureka_song_generator` (song with lyrics, requires `--lyrics`), `kling_video_to_audio` (video-to-audio, requires `--video-url` or `--video-id`)
+**Models**:
+- `lyria_3_pro_preview` — music generation from prompt
+- `mureka_song_generator` — song with lyrics, requires `--lyrics`
+- `kling_video_to_audio` — video-to-audio, requires `--video-url` or `--video-id`
+- `minimax_music_25`, `minimax_music_25_plus` — MiniMax music generation with optional `--lyrics`, `--lyrics-optimizer`, `--instrumental`, `--sample-rate`, `--bitrate`, `--format`
+- `minimax_music_generation` — MiniMax music generation with required internal variant via `--minimax-model` (`music-2.6`, `music-cover`, `music-2.6-free`, `music-cover-free`)
+- `minimax_t2a` — MiniMax text-to-speech with optional `--minimax-model`, `--voice-id`, `--voice-speed`, `--voice-volume`, `--voice-pitch`, `--voice-emotion`, `--sample-rate`, `--bitrate`, `--format`, `--channel`, `--output-format`
 
 ### generate 3d
 

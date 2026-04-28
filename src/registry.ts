@@ -179,8 +179,8 @@ ${b('Commands:')}
   ${a('generate 3d')}         ${d('Generate 3D models (volces, etc.)')}
   ${a('generate task')}       ${d('Query generation task status')}
   ${a('generate submit')}     ${d('Submit a raw body and poll for results')}
-  ${a('model search')}        ${d('Search available models from the local skill server')}
-  ${a('model get')}           ${d('Get model SKILL.md from the local skill server')}
+  ${a('model search')}        ${d('Search available models from the gateway skill index')}
+  ${a('model get')}           ${d('Get model SKILL.md from the gateway skill index')}
   ${a('chat')}                ${d('Chat with an LLM model')}
   ${a('chat models')}         ${d('List available LLM models')}
   ${a('chat set-model')}      ${d('Set the default chat model')}

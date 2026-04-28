@@ -1,7 +1,7 @@
 import { defineCommand } from '../../command';
 import { CLIError } from '../../errors/base';
 import { ExitCode } from '../../errors/codes';
-import { readConfigFile, writeConfigFile } from '../../config/loader';
+import { readConfigFile, writeConfigFile, deriveBaseUrls } from '../../config/loader';
 import { getConfigPath } from '../../config/paths';
 import { isInteractive } from '../../utils/env';
 import { promptText, promptConfirm } from '../../utils/prompt';
@@ -14,18 +14,21 @@ import { formatOutput, detectOutputFormat } from '../../output/formatter';
 export default defineCommand({
   name: 'auth login',
   description: 'Save your API key for authentication',
-  usage: 'sac auth login --api-key <token>',
+  usage: 'sac auth login --api-key <token> [--base-url <url>]',
   options: [
     { flag: '--api-key <key>', description: 'Bearer token to store' },
+    { flag: '--base-url <url>', description: 'Model gateway base URL to store (e.g. https://gateway.example.com)' },
   ],
   examples: [
     'sac auth login --api-key sa-xxxxx',
+    'sac auth login --api-key sa-xxxxx --base-url https://gateway.example.com',
   ],
   async run(config: Config, flags: GlobalFlags) {
     const format = detectOutputFormat(config.output);
     const envKey = process.env.SAC_API_KEY;
 
     let key = flags.apiKey as string | undefined;
+    const baseUrl = flags.baseUrl as string | undefined;
 
     if (!key && envKey) {
       if (isInteractive({ nonInteractive: config.nonInteractive })) {
@@ -59,18 +62,31 @@ export default defineCommand({
       key = input;
     }
 
+    if (baseUrl && !baseUrl.startsWith('http')) {
+      throw new CLIError(
+        `Invalid --base-url "${baseUrl}". Must start with http or https.`,
+        ExitCode.USAGE,
+      );
+    }
+
     if (config.dryRun) {
       console.log(formatOutput({
         would_validate: true,
         would_save: true,
         key: maskToken(key),
+        ...(baseUrl ? { base_url: baseUrl } : {}),
       }, format));
       return;
     }
 
+    // Use the provided base_url for probing if given, otherwise use current config
+    const probeConfig = baseUrl
+      ? { ...config, ...deriveBaseUrls(baseUrl) }
+      : config;
+
     process.stderr.write('Validating API key... ');
     const probe = await probeApiKey({
-      ...config,
+      ...probeConfig,
       apiKey: key,
       fileApiKey: undefined,
     });
@@ -97,6 +113,9 @@ export default defineCommand({
 
     const existing = readConfigFile() as Record<string, unknown>;
     existing.api_key = key;
+    if (baseUrl) {
+      existing.base_url = baseUrl;
+    }
     await writeConfigFile(existing);
 
     const savedPath = getConfigPath();
@@ -106,6 +125,7 @@ export default defineCommand({
         saved: true,
         key: maskToken(key),
         config: savedPath,
+        ...(baseUrl ? { base_url: baseUrl } : {}),
         verification: {
           status: probe.status,
           message: probe.message,
@@ -116,6 +136,9 @@ export default defineCommand({
     }
 
     process.stderr.write(`API key saved to ${savedPath}\n`);
+    if (baseUrl) {
+      process.stderr.write(`Gateway: ${baseUrl}\n`);
+    }
     process.stdout.write(`Logged in. Key: ${maskToken(key)}\n`);
   },
 });

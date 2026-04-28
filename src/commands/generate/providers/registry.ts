@@ -18,6 +18,7 @@ import './vidu';
 import './kling';
 import './pixverse';
 import './audio';
+import './minimax';
 import './volces-video';
 import './volces-3d';
 import './tencent-image';

@@ -85,9 +85,8 @@ describe('model get command', () => {
 
     assert.strictEqual(chunks.join(''), '# Model Skill\n\nBody Template...');
     const url = new URL(requestedUrl);
-    assert.strictEqual(url.origin, 'http://127.0.0.1:8765');
-    assert.strictEqual(url.pathname, '/query');
-    assert.strictEqual(url.searchParams.get('model'), 'kling v3/i2v');
+    assert.strictEqual(url.origin, 'https://api.example.com');
+    assert.strictEqual(url.pathname, '/v1/models/skill/kling%20v3%2Fi2v');
   });
 
   it('returns a not-found error when the model is missing', async () => {
@@ -105,7 +104,7 @@ describe('model get command', () => {
     );
   });
 
-  it('fails with a network error when the local skill server is unreachable', async () => {
+  it('fails with a network error when the gateway is unreachable', async () => {
     globalThis.fetch = (async () => {
       throw new Error('connect ECONNREFUSED');
     }) as typeof fetch;
@@ -115,8 +114,7 @@ describe('model get command', () => {
       (err: unknown) => {
         assert.ok(err instanceof CLIError);
         assert.strictEqual(err.exitCode, ExitCode.NETWORK);
-        assert.match(err.message, /Cannot reach local skill server/);
-        assert.match(err.hint ?? '', /model_skills_server\.py/);
+        assert.match(err.message, /Cannot reach gateway/);
         return true;
       },
     );

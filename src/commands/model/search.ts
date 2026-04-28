@@ -2,13 +2,9 @@ import { defineCommand } from '../../command';
 import { CLIError } from '../../errors/base';
 import { ExitCode } from '../../errors/codes';
 import { formatOutput, detectOutputFormat } from '../../output/formatter';
+import { modelSkillSearchEndpoint } from '../../client/endpoints';
 import type { Config } from '../../config/schema';
 import type { GlobalFlags } from '../../types/flags';
-
-// Local debug server (default)
-const SKILLS_BASE = 'http://127.0.0.1:8765';
-// Gateway endpoint (uncomment when deployed)
-// const SKILLS_BASE = 'https://openresty-gateway.api.seaart.ai/model/v1/skills';
 
 interface SearchResult {
   id: string;
@@ -23,13 +19,13 @@ interface SearchResult {
 }
 
 interface SearchResponse {
-  count: number;
-  results: SearchResult[];
+  hits: SearchResult[];
+  estimatedTotalHits: number;
 }
 
 export default defineCommand({
   name: 'model search',
-  description: 'Search available models from the local skill server',
+  description: 'Search available models from the gateway skill index',
   usage: 'sac model search [--query <keyword>] [--input-modality <modality>] [--output-modality <modality>] [--type <tag>] [--provider <name>]',
   options: [
     { flag: '--query <keyword>',   description: 'Full-text search (model name, description, skill content)' },
@@ -65,17 +61,16 @@ export default defineCommand({
 
     let res: Response;
     try {
-      res = await fetch(`${SKILLS_BASE}/search?${params.toString()}`);
+      res = await fetch(modelSkillSearchEndpoint(config, params));
     } catch {
       throw new CLIError(
-        `Cannot reach skill server at ${SKILLS_BASE}.`,
+        `Cannot reach gateway at ${config.multimodalBaseUrl}.`,
         ExitCode.NETWORK,
-        'Start it with: python3 model_skills_server.py',
       );
     }
 
     if (!res.ok) {
-      throw new CLIError(`Skill server error: HTTP ${res.status}`, ExitCode.GENERAL);
+      throw new CLIError(`Gateway error: HTTP ${res.status}`, ExitCode.GENERAL);
     }
 
     const data = await res.json() as SearchResponse;
@@ -85,15 +80,15 @@ export default defineCommand({
       return;
     }
 
-    if (data.results.length === 0) {
+    if (data.hits.length === 0) {
       console.log(q ? `No models matching "${q}".` : 'No models found.');
       return;
     }
 
-    const maxModel    = Math.max(...data.results.map(r => r.name.length));
-    const maxProvider = Math.max(...data.results.map(r => r.provider.length));
+    const maxModel    = Math.max(...data.hits.map(r => r.name.length));
+    const maxProvider = Math.max(...data.hits.map(r => r.provider.length));
 
-    for (const r of data.results) {
+    for (const r of data.hits) {
       const name     = r.name.padEnd(maxModel);
       const provider = r.provider.padEnd(maxProvider);
       const abbr     = r.tags_abbr?.length ? `  [${r.tags_abbr.join(',')}]` : '';
@@ -102,6 +97,6 @@ export default defineCommand({
       const desc     = r.description ? `  ${r.description}` : '';
       console.log(`  ${name}  ${provider}${abbr}${io}${desc}`);
     }
-    console.log(`\n${data.count} model(s) found.`);
+    console.log(`\n${data.estimatedTotalHits} model(s) found.`);
   },
 });

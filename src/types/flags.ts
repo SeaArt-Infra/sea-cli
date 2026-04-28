@@ -1,8 +1,6 @@
 export interface GlobalFlags {
   apiKey?: string;
   baseUrl?: string;
-  multimodalBaseUrl?: string;
-  llmBaseUrl?: string;
   output?: string;
   timeout?: number;
   quiet: boolean;

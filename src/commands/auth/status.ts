@@ -42,6 +42,11 @@ export default defineCommand({
           status: 'skipped',
           message: 'Dry-run mode skips remote verification.',
         };
+      } else if (!config.multimodalBaseUrl) {
+        verification = {
+          status: 'skipped',
+          message: 'Gateway base URL not configured. Set it with: sac config set --key base_url --value <url>',
+        };
       } else {
         const probe = await probeApiKey(config, resolved);
         verification = {
@@ -61,10 +66,23 @@ export default defineCommand({
         ? 'SAC_API_KEY env var'
         : 'config file';
 
+    const urlSource = process.env.SAC_BASE_URL
+      ? 'SAC_BASE_URL env var'
+      : file.base_url
+        ? 'config file'
+        : 'not configured';
+
+    const gatewayDisplay = config.multimodalBaseUrl || '(not configured)';
+
     const result: Record<string, unknown> = {
       authenticated: true,
       key: maskToken(resolved.token),
       source,
+      gateway: {
+        multimodal_base_url: config.multimodalBaseUrl || null,
+        llm_base_url: config.llmBaseUrl || null,
+        source: urlSource,
+      },
     };
     if (file.api_key) {
       result.config = config.configPath;
@@ -79,14 +97,15 @@ export default defineCommand({
     }
 
     process.stdout.write('Authenticated\n');
-    process.stdout.write(`  Key:    ${result.key}\n`);
-    process.stdout.write(`  Source: ${source}\n`);
+    process.stdout.write(`  Key:     ${result.key}\n`);
+    process.stdout.write(`  Source:  ${source}\n`);
+    process.stdout.write(`  Gateway: ${gatewayDisplay} (${urlSource})\n`);
     if (result.config) {
-      process.stdout.write(`  Config: ${result.config}\n`);
+      process.stdout.write(`  Config:  ${result.config}\n`);
     }
     if (verification) {
-      process.stdout.write(`  Check:  ${verification.status}\n`);
-      process.stdout.write(`  Detail: ${verification.message}\n`);
+      process.stdout.write(`  Check:   ${verification.status}\n`);
+      process.stdout.write(`  Detail:  ${verification.message}\n`);
     }
   },
 });
