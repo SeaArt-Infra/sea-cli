@@ -158,7 +158,7 @@ function clearDirPreservingGit(root) {
 }
 
 function gitIn(dir, args, options = {}) {
-  const result = spawnSync('git', args, {
+  const result = spawnSync('git', ['-c', 'credential.helper=', ...args], {
     cwd: dir,
     stdio: 'inherit',
     env: process.env,
