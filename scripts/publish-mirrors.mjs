@@ -19,7 +19,7 @@ const skipGithub = args.has('--skip-github');
 const skipRelease = args.has('--skip-release');
 
 const gitlabRemote = process.env.SAC_GITLAB_REMOTE ?? 'origin';
-const githubRemote = process.env.SAC_GITHUB_REMOTE ?? 'git@github.com:duyu654/SeaArt_CLI.git';
+const githubRemote = process.env.SAC_GITHUB_REMOTE ?? `https://${process.env.GITHUB_TOKEN}@github.com/SeaVerseAI/sea-cli.git`;
 const publicGitUserName = process.env.SAC_PUBLIC_GIT_USER_NAME ?? 'sac release bot';
 const publicGitUserEmail = process.env.SAC_PUBLIC_GIT_USER_EMAIL ?? 'sac-release-bot@local';
 const versionTag = `v${pkg.version}`;
