@@ -161,7 +161,7 @@ function gitIn(dir, args, options = {}) {
   const result = spawnSync('git', ['-c', 'credential.helper=', ...args], {
     cwd: dir,
     stdio: 'inherit',
-    env: process.env,
+    env: { ...process.env, GIT_ASKPASS: 'echo', GIT_TERMINAL_PROMPT: '0' },
     ...options,
   });
 
