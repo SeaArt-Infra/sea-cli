@@ -12,24 +12,22 @@ function trimTrailingSlash(url: string): string {
   return url.replace(/\/+$/, '');
 }
 
-export function deriveBaseUrls(baseUrl: string): { multimodalBaseUrl: string; llmBaseUrl: string } {
+export function normalizeBaseUrl(baseUrl: string): string {
   const normalized = trimTrailingSlash(baseUrl);
 
   if (normalized.endsWith('/model')) {
-    const root = normalized.slice(0, -'/model'.length);
-    return {
-      multimodalBaseUrl: normalized,
-      llmBaseUrl: `${root}/llm`,
-    };
+    return normalized.slice(0, -'/model'.length);
   }
 
   if (normalized.endsWith('/llm')) {
-    const root = normalized.slice(0, -'/llm'.length);
-    return {
-      multimodalBaseUrl: `${root}/model`,
-      llmBaseUrl: normalized,
-    };
+    return normalized.slice(0, -'/llm'.length);
   }
+
+  return normalized;
+}
+
+export function deriveBaseUrls(baseUrl: string): { multimodalBaseUrl: string; llmBaseUrl: string } {
+  const normalized = normalizeBaseUrl(baseUrl);
 
   return {
     multimodalBaseUrl: `${normalized}/model`,
@@ -65,15 +63,20 @@ export function loadConfig(flags: GlobalFlags): Config {
   const apiKey = flags.apiKey as string | undefined;
   const fileApiKey = file.api_key;
 
-  // Resolve base URL: flag --base-url > env SAC_BASE_URL > config file base_url
-  // May be empty — callers that need a URL will validate before use.
-  const rawBaseUrl = (flags.baseUrl as string | undefined)
-    || process.env.SAC_BASE_URL
-    || file.base_url
-    || '';
+  const flagBaseUrl = flags.baseUrl as string | undefined;
+  const envBaseUrl = process.env.SAC_BASE_URL;
+  const rawBaseUrl = flagBaseUrl || envBaseUrl || file.base_url;
+  const baseUrlSource = flagBaseUrl
+    ? 'flag'
+    : envBaseUrl
+      ? 'env'
+      : file.base_url
+        ? 'config'
+        : 'none';
+  const baseUrl = rawBaseUrl ? normalizeBaseUrl(rawBaseUrl) : undefined;
 
-  const { multimodalBaseUrl, llmBaseUrl } = rawBaseUrl
-    ? deriveBaseUrls(rawBaseUrl)
+  const { multimodalBaseUrl, llmBaseUrl } = baseUrl
+    ? deriveBaseUrls(baseUrl)
     : { multimodalBaseUrl: '', llmBaseUrl: '' };
 
   const output: OutputFormat = detectOutputFormat(
@@ -89,6 +92,8 @@ export function loadConfig(flags: GlobalFlags): Config {
     apiKey,
     fileApiKey,
     configPath: getConfigPath(),
+    baseUrl,
+    baseUrlSource,
     multimodalBaseUrl,
     llmBaseUrl,
     output,

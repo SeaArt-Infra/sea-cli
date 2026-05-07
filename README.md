@@ -90,17 +90,18 @@ This flow does three things:
 
 - builds the latest multi-platform binaries
 - pushes the full current branch and tags to GitLab
-- force-updates the GitHub mirror with only public files from `public/` plus the latest binaries in `bin/`
+- force-updates the GitHub mirror with only public files from `public/`
+- publishes the latest binaries as GitHub Release assets
 
 Default remotes:
 
-- GitLab: `origin`
+- GitLab: `gitlab`
 - GitHub public mirror: `git@github.com:duyu654/SeaArt_CLI.git`
 
 Optional overrides:
 
 ```bash
-export SAC_GITLAB_REMOTE=origin
+export SAC_GITLAB_REMOTE=gitlab
 export SAC_GITHUB_REMOTE=git@github.com:duyu654/SeaArt_CLI.git
 export SAC_PUBLIC_GIT_USER_NAME="sac release bot"
 export SAC_PUBLIC_GIT_USER_EMAIL="sac-release-bot@local"
@@ -109,14 +110,15 @@ export SAC_PUBLIC_GIT_USER_EMAIL="sac-release-bot@local"
 ## Authentication
 
 ```bash
-sac auth login --api-key sa-xxxxxxxx
+sac auth login --api-key sa-xxxxxxxx --base-url https://gateway.example.com
 sac auth status --check
 ```
 
-Or use an environment variable (takes precedence over config file):
+Or use environment variables (take precedence over config file):
 
 ```bash
 export SAC_API_KEY=sa-xxxxxxxx
+export SAC_BASE_URL=https://gateway.example.com
 sac auth status --check
 ```
 
@@ -261,7 +263,7 @@ Built-in default model: `lyria_3_pro_preview`.
 - `lyria_3_pro_preview` — music generation from prompt
 - `mureka_song_generator` — song with lyrics, requires `--lyrics`
 - `kling_video_to_audio` — video-to-audio, requires `--video-url` or `--video-id`
-- `minimax_music_25`, `minimax_music_25_plus` — MiniMax music generation with optional `--lyrics`, `--lyrics-optimizer`, `--instrumental`, `--sample-rate`, `--bitrate`, `--format`
+- `minimax_music_25`, `minimax_music_25_plus` — MiniMax music generation with optional `--lyrics`, `--lyrics-optimizer`, `--sample-rate`, `--bitrate`, `--format`; `--instrumental` is only supported by `minimax_music_25_plus`
 - `minimax_music_generation` — MiniMax music generation with required internal variant via `--minimax-model` (`music-2.6`, `music-cover`, `music-2.6-free`, `music-cover-free`)
 - `minimax_t2a` — MiniMax text-to-speech with optional `--minimax-model`, `--voice-id`, `--voice-speed`, `--voice-volume`, `--voice-pitch`, `--voice-emotion`, `--sample-rate`, `--bitrate`, `--format`, `--channel`, `--output-format`
 
@@ -329,8 +331,8 @@ sac config set --key timeout --value 600
 
 | Flag | Description |
 |---|---|
-| `--api-key <token>` | Temporary bearer token for this command only; does not persist. Exception: `sac auth login --api-key ...` validates and saves it to config |
-| `--base-url <url>` | Temporary gateway base URL for this command only; does not persist. `https://host` expands to `/model` and `/llm`; `.../model` and `.../llm` are also accepted |
+| `--api-key <token>` | Temporary bearer token for this command only. Exception: `sac auth login --api-key ...` validates and saves it to config |
+| `--base-url <url>` | Temporary gateway base URL for this command only. Exception: `sac auth login --base-url ...` validates and saves it to config. `https://host` expands to `/model` and `/llm`; `.../model` and `.../llm` are also accepted |
 | `--output json\|text` | Output format (default: auto-detect by TTY) |
 | `--timeout <seconds>` | Request timeout (default: 300) |
 | `--quiet` | Suppress spinners and info messages |
@@ -358,8 +360,7 @@ Modes that intentionally stream tokens or emit raw line output reject JSON inste
 | `SAC_OUTPUT` | Default output format |
 | `SAC_TIMEOUT` | Default timeout in seconds |
 | `SAC_VERBOSE` | Enable verbose output (`1`) |
-| `SAC_MULTIMODAL_BASE_URL` | Override multimodal gateway URL |
-| `SAC_LLM_BASE_URL` | Override LLM gateway URL |
+| `SAC_BASE_URL` | Gateway base URL; `/model` and `/llm` are derived |
 
 ## Network Proxy
 

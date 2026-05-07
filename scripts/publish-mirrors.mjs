@@ -18,8 +18,8 @@ const skipGitlab = args.has('--skip-gitlab');
 const skipGithub = args.has('--skip-github');
 const skipRelease = args.has('--skip-release');
 
-const gitlabRemote = process.env.SAC_GITLAB_REMOTE ?? 'origin';
-const githubRemote = process.env.SAC_GITHUB_REMOTE ?? `https://${process.env.GITHUB_TOKEN}@github.com/SeaVerseAI/sea-cli.git`;
+const gitlabRemote = process.env.SAC_GITLAB_REMOTE ?? 'gitlab';
+const githubRemote = process.env.SAC_GITHUB_REMOTE ?? 'git@github.com:duyu654/SeaArt_CLI.git';
 const publicGitUserName = process.env.SAC_PUBLIC_GIT_USER_NAME ?? 'sac release bot';
 const publicGitUserEmail = process.env.SAC_PUBLIC_GIT_USER_EMAIL ?? 'sac-release-bot@local';
 const versionTag = `v${pkg.version}`;
@@ -85,6 +85,10 @@ function resolveGithubRepoSlug() {
     'Unable to infer GitHub repository from SAC_GITHUB_REMOTE. ' +
     'Set GITHUB_REPOSITORY=owner/repo.',
   );
+}
+
+function maskRemote(remote) {
+  return remote.replace(/(https?:\/\/)([^/@]+)@/i, '$1***@');
 }
 
 function ensureReleaseArtifacts() {
@@ -190,7 +194,7 @@ function pushGithubPublicMirror() {
   const cloneDir = join(tempRoot, 'repo');
   const repoSlug = resolveGithubRepoSlug();
 
-  console.log(`Preparing public mirror from ${githubRemote}`);
+  console.log(`Preparing public mirror from ${maskRemote(githubRemote)}`);
   gitIn(projectRoot, ['clone', githubRemote, cloneDir]);
 
   const hasHead = gitCaptureIn(cloneDir, ['rev-parse', '--verify', 'HEAD']).status === 0;

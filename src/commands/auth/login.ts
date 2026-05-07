@@ -1,7 +1,7 @@
 import { defineCommand } from '../../command';
 import { CLIError } from '../../errors/base';
 import { ExitCode } from '../../errors/codes';
-import { readConfigFile, writeConfigFile, deriveBaseUrls } from '../../config/loader';
+import { readConfigFile, writeConfigFile, deriveBaseUrls, normalizeBaseUrl } from '../../config/loader';
 import { getConfigPath } from '../../config/paths';
 import { isInteractive } from '../../utils/env';
 import { promptText, promptConfirm } from '../../utils/prompt';
@@ -68,21 +68,29 @@ export default defineCommand({
         ExitCode.USAGE,
       );
     }
+    const normalizedBaseUrl = baseUrl ? normalizeBaseUrl(baseUrl) : undefined;
 
     if (config.dryRun) {
       console.log(formatOutput({
         would_validate: true,
         would_save: true,
         key: maskToken(key),
-        ...(baseUrl ? { base_url: baseUrl } : {}),
+        ...(normalizedBaseUrl ? { base_url: normalizedBaseUrl } : {}),
       }, format));
       return;
     }
 
-    // Use the provided base_url for probing if given, otherwise use current config
-    const probeConfig = baseUrl
-      ? { ...config, ...deriveBaseUrls(baseUrl) }
+    const probeConfig = normalizedBaseUrl
+      ? { ...config, baseUrl: normalizedBaseUrl, baseUrlSource: 'flag' as const, ...deriveBaseUrls(normalizedBaseUrl) }
       : config;
+
+    if (!probeConfig.multimodalBaseUrl) {
+      throw new CLIError(
+        'Gateway base URL is required to validate API key.',
+        ExitCode.USAGE,
+        'Pass it once: sac auth login --api-key <token> --base-url <url>\nOr set it first: sac config set --key base_url --value <url>',
+      );
+    }
 
     process.stderr.write('Validating API key... ');
     const probe = await probeApiKey({
@@ -113,8 +121,8 @@ export default defineCommand({
 
     const existing = readConfigFile() as Record<string, unknown>;
     existing.api_key = key;
-    if (baseUrl) {
-      existing.base_url = baseUrl;
+    if (normalizedBaseUrl) {
+      existing.base_url = normalizedBaseUrl;
     }
     await writeConfigFile(existing);
 
@@ -125,7 +133,7 @@ export default defineCommand({
         saved: true,
         key: maskToken(key),
         config: savedPath,
-        ...(baseUrl ? { base_url: baseUrl } : {}),
+        ...(normalizedBaseUrl ? { base_url: normalizedBaseUrl } : {}),
         verification: {
           status: probe.status,
           message: probe.message,
@@ -136,8 +144,8 @@ export default defineCommand({
     }
 
     process.stderr.write(`API key saved to ${savedPath}\n`);
-    if (baseUrl) {
-      process.stderr.write(`Gateway: ${baseUrl}\n`);
+    if (normalizedBaseUrl) {
+      process.stderr.write(`Gateway: ${normalizedBaseUrl}\n`);
     }
     process.stdout.write(`Logged in. Key: ${maskToken(key)}\n`);
   },

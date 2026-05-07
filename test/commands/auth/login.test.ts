@@ -149,6 +149,52 @@ describe('auth login command', () => {
     assert.strictEqual(parsed.would_save, true);
   });
 
+  it('normalizes and persists --base-url after a successful probe', async () => {
+    const server = await createMockServer({
+      routes: {
+        '/model/v1/generation/task/': () => jsonResponse({ message: 'task not found' }, 404),
+      },
+    });
+    after(() => server.close());
+
+    const homeDir = mkdtempSync(join(tmpdir(), 'sac-login-base-url-'));
+    const originalHome = process.env.HOME;
+    process.env.HOME = homeDir;
+
+    try {
+      await authLoginCommand.execute(
+        makeConfig('', { multimodalBaseUrl: '', llmBaseUrl: '' }),
+        makeFlags({ apiKey: 'good-key', baseUrl: `${server.url}/model` }),
+      );
+
+      const saved = JSON.parse(readFileSync(join(homeDir, '.sac', 'config.json'), 'utf-8')) as {
+        api_key?: string;
+        base_url?: string;
+      };
+      assert.strictEqual(saved.api_key, 'good-key');
+      assert.strictEqual(saved.base_url, server.url);
+    } finally {
+      if (originalHome === undefined) delete process.env.HOME;
+      else process.env.HOME = originalHome;
+      rmSync(homeDir, { recursive: true, force: true });
+    }
+  });
+
+  it('requires a configured gateway base URL before validating a key', async () => {
+    await assert.rejects(
+      () => authLoginCommand.execute(
+        makeConfig('', { multimodalBaseUrl: '', llmBaseUrl: '' }),
+        makeFlags({ apiKey: 'good-key' }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof CLIError);
+        assert.strictEqual(err.exitCode, ExitCode.USAGE);
+        assert.match(err.message, /Gateway base URL is required/);
+        return true;
+      },
+    );
+  });
+
   it('persists the explicit login key even when SAC_API_KEY is also set', async () => {
     const server = await createMockServer({
       routes: {

@@ -10,8 +10,13 @@ description: Use sac (SeaArt CLI) to generate images, video, audio, and 3D asset
 ### Installation
 
 ```bash
-npm install -g git+https://github.com/SeaVerseAI/sea-cli.git
+npm install
+npm run build
+npm link
+sac --version
 ```
+
+If you are using the binary-only public mirror instead of this source repo, follow `public/README.md` / `public/CLAUDE.md`; do not use `npm install`.
 
 ### Keeping Up to Date
 
@@ -31,10 +36,13 @@ sac --version   # prints version and checks for updates
 ### Authentication
 
 ```bash
-sac auth login --api-key sa-xxxxxxxx
+sac auth login --api-key sa-xxxxxxxx --base-url https://gateway.example.com
 # or
 export SAC_API_KEY=sa-xxxxxxxx
+export SAC_BASE_URL=https://gateway.example.com
 ```
+
+`base_url` is required for `auth login --api-key` validation and for all API calls. `auth login --api-key ... --base-url <url>` persists both the key and the normalized root `base_url`. If the key is already saved, persist the gateway separately with `sac config set --key base_url --value <url>`.
 
 Verify:
 
@@ -51,8 +59,8 @@ Use these flags as the default baseline when running `sac` from an agent context
 
 | Flag | Purpose |
 |---|---|
-| `--api-key <token>` | Temporary API key for this command only; never persists. Exception: `auth login --api-key` validates and saves it |
-| `--base-url <url>` | Temporary gateway base URL for this command only; never persists |
+| `--api-key <token>` | Temporary API key for this command only. Exception: `auth login --api-key` validates and saves it |
+| `--base-url <url>` | Temporary gateway base URL for this command only. Exception: `auth login --base-url` validates and saves it |
 | `--non-interactive` | Fail immediately on missing required args instead of prompting |
 | `--quiet` | Suppress spinners, progress bars, and info messages |
 | `--output json` | Machine-readable JSON output on stdout when the command supports it |
@@ -102,6 +110,8 @@ sac --base-url https://gateway.example.com generate image --prompt "..."
 
 For clarity: `sac auth login --api-key sa-xxxxxxxx` is the persistence path and writes the key to `~/.sac/config.json`. The temporary override meaning only applies to non-login commands.
 
+For `auth login`, `--base-url` is intentionally persistent: it is validated with the key and saved as normalized `base_url`.
+
 `--base-url` accepts:
 
 - gateway root: `https://gateway.example.com` => expands to `/model` and `/llm`
@@ -119,7 +129,7 @@ Some modes are intentionally text-only and reject `--output json` with a usage e
 Validate an API key, then save it to `~/.sac/config.json`.
 
 ```bash
-sac auth login --api-key sa-xxxxxxxx
+sac auth login --api-key sa-xxxxxxxx --base-url https://gateway.example.com
 ```
 
 **Validation behavior:**
@@ -137,6 +147,7 @@ sac auth login --api-key sa-xxxxxxxx
   "saved": true,
   "key": "sa-a...xxxx",
   "config": "/Users/you/.sac/config.json",
+  "base_url": "https://gateway.example.com",
   "verification": {
     "status": "valid",
     "message": "API key accepted; probe task was not found, as expected.",
@@ -163,6 +174,10 @@ sac auth status --check --output json
   "authenticated": true,
   "key": "sa-a...xxxx",
   "source": "config file",
+  "gateway": {
+    "base_url": "https://gateway.example.com",
+    "source": "config file"
+  },
   "config": "/Users/you/.sac/config.json"
 }
 ```
@@ -174,6 +189,10 @@ sac auth status --check --output json
   "authenticated": true,
   "key": "sa-a...xxxx",
   "source": "SAC_API_KEY env var",
+  "gateway": {
+    "base_url": "https://gateway.example.com",
+    "source": "SAC_BASE_URL env var"
+  },
   "verification": {
     "status": "valid",
     "message": "API key accepted; probe task was not found, as expected.",
@@ -360,7 +379,7 @@ Built-in default model: `lyria_3_pro_preview`
 - `lyria_3_pro_preview` — music from text prompt; requires `--prompt`
 - `mureka_song_generator` — song with lyrics; requires `--lyrics`; optional `--prompt`, `--mureka-model`, `--n`, `--reference-id`, `--vocal-id`, `--melody-id`
 - `kling_video_to_audio` — generate audio for a video; requires `--video-url` or `--video-id`; optional `--sound-effect-prompt`, `--n`
-- `minimax_music_25`, `minimax_music_25_plus` — MiniMax music generation; supports `--lyrics`, `--lyrics-optimizer`, `--instrumental`, `--sample-rate`, `--bitrate`, `--format`
+- `minimax_music_25`, `minimax_music_25_plus` — MiniMax music generation; supports `--lyrics`, `--lyrics-optimizer`, `--sample-rate`, `--bitrate`, `--format`; `--instrumental` is only supported by `minimax_music_25_plus`
 - `minimax_music_generation` — MiniMax music generation with required `--minimax-model`
 - `minimax_t2a` — MiniMax text-to-speech; supports `--minimax-model`, `--voice-id`, `--voice-speed`, `--voice-volume`, `--voice-pitch`, `--voice-emotion`, `--sample-rate`, `--bitrate`, `--format`, `--channel`, `--output-format`
 
@@ -649,7 +668,7 @@ sac config set --key timeout --value 600
 
 ```json
 {
-  "base_url": "https://openresty-gateway.api.seaart.ai",
+  "base_url": null,
   "output": "json",
   "timeout": 300,
   "config_file": "/Users/you/.sac/config.json",
@@ -711,7 +730,7 @@ sac chat models --filter deepseek --output json --quiet \
 
 ```
 --api-key flag  >  SAC_API_KEY env  >  ~/.sac/config.json  >  (error)
---base-url flag >  SAC_BASE_URL env  >  config file  >  built-in defaults
+--base-url flag >  SAC_BASE_URL env  >  config file  >  not configured
 --output flag   >  SAC_OUTPUT env   >  config file         >  auto-detect
 --timeout flag  >  SAC_TIMEOUT env  >  config file         >  300s
 ```

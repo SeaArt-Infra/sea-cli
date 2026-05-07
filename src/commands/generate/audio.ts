@@ -29,6 +29,7 @@ export const DEFAULT_AUDIO_MODEL = 'lyria_3_pro_preview';
 const MINIMAX_ONLY_FLAGS: Array<[string, string]> = [
   ['minimaxModel', 'minimax-model'],
   ['sampleRate', 'sample-rate'],
+  ['bitrate', 'bitrate'],
   ['format', 'format'],
   ['channel', 'channel'],
   ['lyricsOptimizer', 'lyrics-optimizer'],

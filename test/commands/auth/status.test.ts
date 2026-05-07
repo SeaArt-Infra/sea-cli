@@ -9,6 +9,8 @@ function makeConfig(baseUrl: string, overrides: Partial<Config> = {}): Config {
     apiKey: undefined,
     fileApiKey: undefined,
     configPath: '/tmp/test-config.json',
+    baseUrl,
+    baseUrlSource: 'config',
     multimodalBaseUrl: baseUrl,
     llmBaseUrl: baseUrl,
     output: 'json',
@@ -70,6 +72,37 @@ describe('auth status command', () => {
     const parsed = JSON.parse(logs.join(''));
     assert.strictEqual(parsed.authenticated, true);
     assert.strictEqual(parsed.source, 'SAC_API_KEY env var');
+    assert.deepStrictEqual(parsed.gateway, {
+      base_url: 'https://api.example.com',
+      source: 'config file',
+    });
+  });
+
+  it('reports --base-url as the gateway source in JSON output', async () => {
+    const originalEnv = process.env.SAC_API_KEY;
+    process.env.SAC_API_KEY = 'env-key';
+    const logs: string[] = [];
+    const origLog = console.log;
+    console.log = (msg: string) => { logs.push(msg); };
+    try {
+      await authStatusCommand.execute(
+        makeConfig('https://flag.example.com/model', {
+          baseUrl: 'https://flag.example.com',
+          baseUrlSource: 'flag',
+        }),
+        makeFlags(),
+      );
+    } finally {
+      console.log = origLog;
+      if (originalEnv === undefined) delete process.env.SAC_API_KEY;
+      else process.env.SAC_API_KEY = originalEnv;
+    }
+
+    const parsed = JSON.parse(logs.join(''));
+    assert.deepStrictEqual(parsed.gateway, {
+      base_url: 'https://flag.example.com',
+      source: '--base-url flag',
+    });
   });
 
   it('includes remote verification when --check is passed', async () => {

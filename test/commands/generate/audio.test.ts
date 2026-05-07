@@ -79,6 +79,25 @@ describe('generate audio command', () => {
     );
   });
 
+  it('rejects MiniMax-only --bitrate for non-MiniMax audio models', async () => {
+    await assert.rejects(
+      () => generateAudioCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({
+          model: 'lyria_3_pro_preview',
+          prompt: 'ambient texture',
+          bitrate: 128000,
+          dryRun: true,
+        }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('--bitrate'));
+        return true;
+      },
+    );
+  });
+
   it('supports kling_video_to_audio dry-run', async () => {
     const parsed = await captureJson(() =>
       generateAudioCommand.execute(

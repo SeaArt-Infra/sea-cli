@@ -33,15 +33,18 @@ SAC_BIN="$(cat .sac-bin-path)"
 **Step 2 — Authenticate** (required before any generate or chat command):
 
 ```bash
-sac auth login --api-key sa-xxxxxxxx
+sac auth login --api-key sa-xxxxxxxx --base-url https://gateway.example.com
 # or export SAC_API_KEY=sa-xxxxxxxx
+# and export SAC_BASE_URL=https://gateway.example.com
 sac auth status --output json
 ```
+
+The public mirror does not hard-code a gateway URL. Replace `https://gateway.example.com` with the service gateway URL you were given.
 
 Expected output when authenticated:
 
 ```json
-{ "authenticated": true, "key": "sa-a...xxxx", "source": "config file" }
+{ "authenticated": true, "key": "sa-a...xxxx", "source": "config file", "gateway": { "base_url": "https://gateway.example.com", "source": "config file" } }
 ```
 
 **Step 3 — Use the agent baseline for all structured commands:**
@@ -108,7 +111,7 @@ Download `sac-{{VERSION}}-windows-x64.exe` from the release page and place it so
 ### Authentication
 
 ```bash
-sac auth login --api-key sa-xxxxxxxx
+sac auth login --api-key sa-xxxxxxxx --base-url https://gateway.example.com
 sac auth status --check
 ```
 

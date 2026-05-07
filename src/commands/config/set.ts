@@ -1,7 +1,7 @@
 import { defineCommand } from '../../command';
 import { CLIError } from '../../errors/base';
 import { ExitCode } from '../../errors/codes';
-import { readConfigFile, writeConfigFile } from '../../config/loader';
+import { normalizeBaseUrl, readConfigFile, writeConfigFile } from '../../config/loader';
 import { formatOutput, detectOutputFormat } from '../../output/formatter';
 import type { Config } from '../../config/schema';
 import type { GlobalFlags } from '../../types/flags';
@@ -62,13 +62,19 @@ export default defineCommand({
 
     const format = detectOutputFormat(config.output);
 
+    const savedValue = key === 'timeout'
+      ? Number(value)
+      : key === 'base_url'
+        ? normalizeBaseUrl(value)
+        : value;
+
     if (config.dryRun) {
-      console.log(formatOutput({ would_set: { [key]: value } }, format));
+      console.log(formatOutput({ would_set: { [key]: savedValue } }, format));
       return;
     }
 
     const existing = readConfigFile() as Record<string, unknown>;
-    existing[key] = key === 'timeout' ? Number(value) : value;
+    existing[key] = savedValue;
     await writeConfigFile(existing);
 
     if (format === 'json') {

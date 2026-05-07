@@ -19,8 +19,7 @@ export default defineCommand({
     const format = detectOutputFormat(config.output);
 
     const result: Record<string, unknown> = {
-      multimodal_base_url: config.multimodalBaseUrl,
-      llm_base_url: config.llmBaseUrl,
+      base_url: config.baseUrl ?? null,
       output: config.output,
       timeout: config.timeout,
       config_file: getConfigPath(),

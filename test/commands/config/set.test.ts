@@ -55,4 +55,50 @@ describe('config set command', () => {
     const saved = JSON.parse(readFileSync(join(homeDir, '.sac', 'config.json'), 'utf-8')) as { timeout?: number };
     assert.strictEqual(saved.timeout, 600);
   });
+
+  it('normalizes base_url before saving and emitting JSON', async () => {
+    const homeDir = mkdtempSync(join(tmpdir(), 'sac-config-set-base-'));
+    const originalHome = process.env.HOME;
+    process.env.HOME = homeDir;
+    after(() => {
+      if (originalHome === undefined) delete process.env.HOME;
+      else process.env.HOME = originalHome;
+      rmSync(homeDir, { recursive: true, force: true });
+    });
+
+    const logs: string[] = [];
+    const orig = console.log;
+    console.log = (msg: string) => { logs.push(msg); };
+    try {
+      await configSetCommand.execute(
+        makeConfig({ output: 'json', quiet: true }),
+        { key: 'base_url', value: 'https://gateway.example.com/model' },
+      );
+    } finally {
+      console.log = orig;
+    }
+
+    const parsed = JSON.parse(logs.join('')) as { base_url: string };
+    assert.strictEqual(parsed.base_url, 'https://gateway.example.com');
+
+    const saved = JSON.parse(readFileSync(join(homeDir, '.sac', 'config.json'), 'utf-8')) as { base_url?: string };
+    assert.strictEqual(saved.base_url, 'https://gateway.example.com');
+  });
+
+  it('normalizes base_url consistently in dry-run output', async () => {
+    const logs: string[] = [];
+    const orig = console.log;
+    console.log = (msg: string) => { logs.push(msg); };
+    try {
+      await configSetCommand.execute(
+        makeConfig({ dryRun: true, output: 'json', quiet: true }),
+        { key: 'base_url', value: 'https://gateway.example.com/llm' },
+      );
+    } finally {
+      console.log = orig;
+    }
+
+    const parsed = JSON.parse(logs.join('')) as { would_set: { base_url: string } };
+    assert.strictEqual(parsed.would_set.base_url, 'https://gateway.example.com');
+  });
 });

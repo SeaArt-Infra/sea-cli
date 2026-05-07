@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { deriveBaseUrls, loadConfig } from '../../src/config/loader.ts';
+import { deriveBaseUrls, loadConfig, normalizeBaseUrl } from '../../src/config/loader.ts';
 import type { GlobalFlags } from '../../src/types/flags.ts';
 
 function makeFlags(overrides: Partial<GlobalFlags> = {}): GlobalFlags {
@@ -21,6 +21,11 @@ function makeFlags(overrides: Partial<GlobalFlags> = {}): GlobalFlags {
 }
 
 describe('deriveBaseUrls', () => {
+  it('normalizes model and llm endpoints back to the gateway root', () => {
+    assert.strictEqual(normalizeBaseUrl('https://gateway.example.com/model'), 'https://gateway.example.com');
+    assert.strictEqual(normalizeBaseUrl('https://gateway.example.com/llm/'), 'https://gateway.example.com');
+  });
+
   it('expands a gateway root into model and llm endpoints', () => {
     assert.deepStrictEqual(
       deriveBaseUrls('https://gateway.example.com'),
@@ -64,6 +69,8 @@ describe('loadConfig temporary overrides', () => {
 
     try {
       const config = loadConfig(makeFlags({ baseUrl: 'https://flag.example.com' }));
+      assert.strictEqual(config.baseUrl, 'https://flag.example.com');
+      assert.strictEqual(config.baseUrlSource, 'flag');
       assert.strictEqual(config.multimodalBaseUrl, 'https://flag.example.com/model');
       assert.strictEqual(config.llmBaseUrl, 'https://flag.example.com/llm');
     } finally {
@@ -74,6 +81,7 @@ describe('loadConfig temporary overrides', () => {
 
   it('--base-url accepts an explicit /model endpoint and derives /llm from it', () => {
     const config = loadConfig(makeFlags({ baseUrl: 'https://flag.example.com/model' }));
+    assert.strictEqual(config.baseUrl, 'https://flag.example.com');
     assert.strictEqual(config.multimodalBaseUrl, 'https://flag.example.com/model');
     assert.strictEqual(config.llmBaseUrl, 'https://flag.example.com/llm');
   });
@@ -98,6 +106,7 @@ describe('loadConfig temporary overrides', () => {
       }));
 
       assert.strictEqual(config.apiKey, 'temp-key');
+      assert.strictEqual(config.baseUrl, 'https://temp.example.com');
       assert.strictEqual(config.multimodalBaseUrl, 'https://temp.example.com/model');
       assert.strictEqual(config.llmBaseUrl, 'https://temp.example.com/llm');
 
@@ -112,6 +121,33 @@ describe('loadConfig temporary overrides', () => {
     } finally {
       if (originalHome === undefined) delete process.env.HOME;
       else process.env.HOME = originalHome;
+    }
+  });
+
+  it('loads legacy multimodal_base_url as base_url compatibility input', () => {
+    const homeDir = mkdtempSync(join(tmpdir(), 'sac-loader-legacy-config-'));
+    const sacDir = join(homeDir, '.sac');
+    const originalHome = process.env.HOME;
+    const originalBaseUrl = process.env.SAC_BASE_URL;
+
+    mkdirSync(sacDir, { recursive: true });
+    writeFileSync(join(sacDir, 'config.json'), JSON.stringify({
+      multimodal_base_url: 'https://legacy.example.com/model',
+    }, null, 2));
+    process.env.HOME = homeDir;
+    delete process.env.SAC_BASE_URL;
+
+    try {
+      const config = loadConfig(makeFlags());
+      assert.strictEqual(config.baseUrl, 'https://legacy.example.com');
+      assert.strictEqual(config.baseUrlSource, 'config');
+      assert.strictEqual(config.multimodalBaseUrl, 'https://legacy.example.com/model');
+      assert.strictEqual(config.llmBaseUrl, 'https://legacy.example.com/llm');
+    } finally {
+      if (originalHome === undefined) delete process.env.HOME;
+      else process.env.HOME = originalHome;
+      if (originalBaseUrl === undefined) delete process.env.SAC_BASE_URL;
+      else process.env.SAC_BASE_URL = originalBaseUrl;
     }
   });
 });

@@ -218,8 +218,7 @@ ${b('Environment Variables:')}
   ${a('SAC_OUTPUT')}              ${d('Default output format')}
   ${a('SAC_TIMEOUT')}             ${d('Default timeout in seconds')}
   ${a('SAC_VERBOSE')}             ${d('Enable verbose output (1)')}
-  ${a('SAC_MULTIMODAL_BASE_URL')} ${d('Override multimodal gateway URL')}
-  ${a('SAC_LLM_BASE_URL')}        ${d('Override LLM gateway URL')}
+  ${a('SAC_BASE_URL')}            ${d('Gateway base URL; /model and /llm are derived')}
 
 ${b('Getting Help:')}
   ${d('Add --help after any command:')} sac generate image --help

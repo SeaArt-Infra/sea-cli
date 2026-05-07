@@ -66,21 +66,22 @@ export default defineCommand({
         ? 'SAC_API_KEY env var'
         : 'config file';
 
-    const urlSource = process.env.SAC_BASE_URL
-      ? 'SAC_BASE_URL env var'
-      : file.base_url
-        ? 'config file'
-        : 'not configured';
+    const urlSource = config.baseUrlSource === 'flag'
+      ? '--base-url flag'
+      : config.baseUrlSource === 'env'
+        ? 'SAC_BASE_URL env var'
+        : config.baseUrlSource === 'config'
+          ? 'config file'
+          : 'not configured';
 
-    const gatewayDisplay = config.multimodalBaseUrl || '(not configured)';
+    const gatewayDisplay = config.baseUrl || '(not configured)';
 
     const result: Record<string, unknown> = {
       authenticated: true,
       key: maskToken(resolved.token),
       source,
       gateway: {
-        multimodal_base_url: config.multimodalBaseUrl || null,
-        llm_base_url: config.llmBaseUrl || null,
+        base_url: config.baseUrl ?? null,
         source: urlSource,
       },
     };
