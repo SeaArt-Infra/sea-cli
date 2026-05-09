@@ -1,4 +1,5 @@
 import { defineCommand } from '../../command';
+import { request } from '../../client/http';
 import { CLIError } from '../../errors/base';
 import { ExitCode } from '../../errors/codes';
 import { modelSkillGetEndpoint } from '../../client/endpoints';
@@ -22,19 +23,18 @@ export default defineCommand({
 
     let res: Response;
     try {
-      res = await fetch(modelSkillGetEndpoint(config, model));
-    } catch {
+      res = await request(config, { url: modelSkillGetEndpoint(config, model) });
+    } catch (err) {
+      if (err instanceof CLIError) {
+        if (/HTTP 404/.test(err.message)) {
+          throw new CLIError(`Model "${model}" not found.`, ExitCode.GENERAL, 'Run: sac model search to list available models');
+        }
+        throw err;
+      }
       throw new CLIError(
         `Cannot reach gateway at ${config.multimodalBaseUrl}.`,
         ExitCode.NETWORK,
       );
-    }
-
-    if (res.status === 404) {
-      throw new CLIError(`Model "${model}" not found.`, ExitCode.GENERAL, 'Run: sac model search to list available models');
-    }
-    if (!res.ok) {
-      throw new CLIError(`Gateway error: HTTP ${res.status}`, ExitCode.GENERAL);
     }
 
     const text = await res.text();

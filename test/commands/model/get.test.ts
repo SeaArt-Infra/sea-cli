@@ -7,7 +7,7 @@ import { ExitCode } from '../../../src/errors/codes.ts';
 
 function makeConfig(overrides: Partial<Config> = {}): Config {
   return {
-    apiKey: undefined,
+    apiKey: 'test-api-key',
     fileApiKey: undefined,
     configPath: '/tmp/test.json',
     multimodalBaseUrl: 'https://api.example.com',
@@ -63,6 +63,7 @@ describe('model get command', () => {
 
   it('writes the raw skill markdown to stdout and URL-encodes the model id', async () => {
     let requestedUrl = '';
+    let requestedHeaders: Record<string, string> = {};
     const chunks: string[] = [];
 
     process.stdout.write = ((chunk: string | Uint8Array) => {
@@ -70,8 +71,9 @@ describe('model get command', () => {
       return true;
     }) as typeof process.stdout.write;
 
-    globalThis.fetch = (async (input: string | URL | Request) => {
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
       requestedUrl = String(input);
+      requestedHeaders = init?.headers as Record<string, string>;
       return new Response('# Model Skill\n\nBody Template...', {
         status: 200,
         headers: { 'Content-Type': 'text/markdown' },
@@ -87,6 +89,8 @@ describe('model get command', () => {
     const url = new URL(requestedUrl);
     assert.strictEqual(url.origin, 'https://api.example.com');
     assert.strictEqual(url.pathname, '/v1/models/skill/kling%20v3%2Fi2v');
+    assert.strictEqual(requestedHeaders.Authorization, 'Bearer test-api-key');
+    assert.strictEqual(requestedHeaders['User-Agent']?.startsWith('sac-cli/'), true);
   });
 
   it('returns a not-found error when the model is missing', async () => {
@@ -120,15 +124,19 @@ describe('model get command', () => {
     );
   });
 
-  it('fails clearly when the skill server returns a non-404 error', async () => {
-    globalThis.fetch = (async () => new Response('oops', { status: 500 })) as typeof fetch;
+  it('maps authentication failures through the shared HTTP client', async () => {
+    globalThis.fetch = (async () => new Response(
+      JSON.stringify({ error: { message: 'missing authentication token' } }),
+      { status: 401, headers: { 'Content-Type': 'application/json' } },
+    )) as typeof fetch;
 
     await assert.rejects(
       () => modelGetCommand.execute(makeConfig(), makeFlags({ _positional: ['kling_v3'] })),
       (err: unknown) => {
         assert.ok(err instanceof CLIError);
-        assert.strictEqual(err.exitCode, ExitCode.GENERAL);
-        assert.match(err.message, /HTTP 500/);
+        assert.strictEqual(err.exitCode, ExitCode.AUTH);
+        assert.match(err.message, /Authentication failed/);
+        assert.match(err.message, /HTTP 401/);
         return true;
       },
     );

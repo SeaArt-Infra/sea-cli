@@ -18,6 +18,68 @@ export interface RequestOpts {
 }
 
 const RETRY_DELAYS_MS = [1000, 2000, 4000];
+let activeProxyUrl: string | null = null;
+let undiciPromise: Promise<typeof import('undici')> | undefined;
+
+function loadUndici(): Promise<typeof import('undici')> {
+  undiciPromise ??= import('undici');
+  return undiciPromise;
+}
+
+function envValue(...names: string[]): string | undefined {
+  for (const name of names) {
+    const value = process.env[name];
+    if (value) return value;
+  }
+  return undefined;
+}
+
+function isLocalHostname(hostname: string): boolean {
+  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1';
+}
+
+function noProxyMatches(hostname: string, noProxy: string): boolean {
+  const normalized = hostname.toLowerCase();
+  return noProxy.split(',').some((entry) => {
+    const pattern = entry.trim().toLowerCase();
+    if (!pattern) return false;
+    if (pattern === '*') return true;
+    if (pattern.startsWith('.')) return normalized.endsWith(pattern);
+    return normalized === pattern || normalized.endsWith(`.${pattern}`);
+  });
+}
+
+function proxyForUrl(rawUrl: string): string | undefined {
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    return undefined;
+  }
+
+  if (isLocalHostname(url.hostname)) return undefined;
+
+  const noProxy = envValue('NO_PROXY', 'no_proxy');
+  if (noProxy && noProxyMatches(url.hostname, noProxy)) return undefined;
+
+  if (url.protocol === 'https:') {
+    return envValue('HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy', 'ALL_PROXY', 'all_proxy');
+  }
+
+  if (url.protocol === 'http:') {
+    return envValue('HTTP_PROXY', 'http_proxy', 'ALL_PROXY', 'all_proxy');
+  }
+
+  return undefined;
+}
+
+async function configureProxy(rawUrl: string): Promise<void> {
+  const proxyUrl = proxyForUrl(rawUrl) ?? null;
+  if (activeProxyUrl === proxyUrl) return;
+  const { Agent, ProxyAgent, setGlobalDispatcher } = await loadUndici();
+  setGlobalDispatcher(proxyUrl ? new ProxyAgent(proxyUrl) : new Agent());
+  activeProxyUrl = proxyUrl;
+}
 
 function isRetryable(err: unknown): boolean {
   if (err instanceof CLIError) return err.exitCode === ExitCode.NETWORK;
@@ -25,6 +87,8 @@ function isRetryable(err: unknown): boolean {
 }
 
 async function doFetch(config: Config, opts: RequestOpts): Promise<Response> {
+  await configureProxy(opts.url);
+
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     'User-Agent': `sac-cli/${CLI_VERSION}`,

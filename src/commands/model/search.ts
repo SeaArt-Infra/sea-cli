@@ -2,6 +2,7 @@ import { defineCommand } from '../../command';
 import { CLIError } from '../../errors/base';
 import { ExitCode } from '../../errors/codes';
 import { formatOutput, detectOutputFormat } from '../../output/formatter';
+import { requestJson } from '../../client/http';
 import { modelSkillSearchEndpoint } from '../../client/endpoints';
 import type { Config } from '../../config/schema';
 import type { GlobalFlags } from '../../types/flags';
@@ -59,21 +60,18 @@ export default defineCommand({
     const limit = flags.limit as number | undefined;
     if (limit) params.set('limit', String(limit));
 
-    let res: Response;
+    let data: SearchResponse;
     try {
-      res = await fetch(modelSkillSearchEndpoint(config, params));
-    } catch {
+      data = await requestJson<SearchResponse>(config, {
+        url: modelSkillSearchEndpoint(config, params),
+      });
+    } catch (err) {
+      if (err instanceof CLIError) throw err;
       throw new CLIError(
         `Cannot reach gateway at ${config.multimodalBaseUrl}.`,
         ExitCode.NETWORK,
       );
     }
-
-    if (!res.ok) {
-      throw new CLIError(`Gateway error: HTTP ${res.status}`, ExitCode.GENERAL);
-    }
-
-    const data = await res.json() as SearchResponse;
 
     if (format === 'json') {
       console.log(formatOutput(data, format));

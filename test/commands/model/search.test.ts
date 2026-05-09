@@ -7,7 +7,7 @@ import { ExitCode } from '../../../src/errors/codes.ts';
 
 function makeConfig(overrides: Partial<Config> = {}): Config {
   return {
-    apiKey: undefined,
+    apiKey: 'test-api-key',
     fileApiKey: undefined,
     configPath: '/tmp/test.json',
     multimodalBaseUrl: 'https://api.example.com',
@@ -51,10 +51,12 @@ describe('model search command', () => {
   it('returns structured JSON and encodes repeatable filters in the query string', async () => {
     const logs: string[] = [];
     let requestedUrl = '';
+    let requestedHeaders: Record<string, string> = {};
 
     console.log = (msg: string) => { logs.push(msg); };
-    globalThis.fetch = (async (input: string | URL | Request) => {
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
       requestedUrl = String(input);
+      requestedHeaders = init?.headers as Record<string, string>;
       return new Response(
         JSON.stringify({
           estimatedTotalHits: 1,
@@ -101,6 +103,8 @@ describe('model search command', () => {
     assert.deepStrictEqual(url.searchParams.getAll('type'), ['i2v']);
     assert.deepStrictEqual(url.searchParams.getAll('provider'), ['kling', 'alibaba']);
     assert.strictEqual(url.searchParams.get('limit'), '5');
+    assert.strictEqual(requestedHeaders.Authorization, 'Bearer test-api-key');
+    assert.strictEqual(requestedHeaders['User-Agent']?.startsWith('sac-cli/'), true);
   });
 
   it('prints readable text rows and summary in text mode', async () => {
@@ -183,19 +187,19 @@ describe('model search command', () => {
     );
   });
 
-  it('fails clearly when the gateway returns a non-2xx response', async () => {
+  it('maps authentication failures through the shared HTTP client', async () => {
     globalThis.fetch = (async () => new Response(
-      JSON.stringify({ error: 'boom' }),
-      { status: 503, headers: { 'Content-Type': 'application/json' } },
+      JSON.stringify({ error: { message: 'missing authentication token' } }),
+      { status: 401, headers: { 'Content-Type': 'application/json' } },
     )) as typeof fetch;
 
     await assert.rejects(
       () => modelSearchCommand.execute(makeConfig(), makeFlags()),
       (err: unknown) => {
         assert.ok(err instanceof CLIError);
-        assert.strictEqual(err.exitCode, ExitCode.GENERAL);
-        assert.match(err.message, /Gateway error/);
-        assert.match(err.message, /HTTP 503/);
+        assert.strictEqual(err.exitCode, ExitCode.AUTH);
+        assert.match(err.message, /Authentication failed/);
+        assert.match(err.message, /HTTP 401/);
         return true;
       },
     );
