@@ -100,7 +100,7 @@ export default defineCommand({
   usage: 'sac generate audio [--model <model>] [--prompt <text>] [flags]',
   options: [
     { flag: '--prompt <text>',             description: 'Audio, music, or speech text (required for prompt-driven models)', required: true },
-    { flag: '--model <model>',             description: 'Model ID. Run with --list-models to see all options.' },
+    { flag: '--model <model>',             description: 'Built-in shortcut model ID. For gateway-only models, use `sac model search` + `sac generate submit`.' },
     { flag: '--list-models',               description: 'List all available audio models grouped by provider', type: 'boolean' },
     { flag: '--provider <name>',           description: 'Filter --list-models output by provider name' },
     // Mureka
@@ -181,7 +181,7 @@ export default defineCommand({
     const providerDef = getProvider(model);
     if (!providerDef) {
       throw new CLIError(
-        `Unknown model "${model}". Run \`sac generate audio --list-models\` to see all options.`,
+        `Unknown built-in audio model "${model}". If this model exists in the gateway, run \`sac model search --query ${model}\`, inspect it with \`sac model get <model-id>\`, then call it with \`sac generate submit --body-json ...\`. Use \`sac generate audio --list-models\` only for built-in shortcuts.`,
         ExitCode.USAGE,
       );
     }

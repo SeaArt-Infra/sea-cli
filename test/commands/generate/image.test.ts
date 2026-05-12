@@ -140,6 +140,9 @@ describe('generate image command', () => {
       (err: unknown) => {
         assert.ok(err instanceof Error);
         assert.ok(err.message.includes('not-a-real-model'));
+        assert.ok(err.message.includes('sac model search --query not-a-real-model'));
+        assert.ok(err.message.includes('sac model get <model-id>'));
+        assert.ok(err.message.includes('sac generate submit --body-json'));
         return true;
       },
     );

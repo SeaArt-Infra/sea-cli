@@ -32,7 +32,7 @@ export default defineCommand({
   usage: 'sac generate image --prompt <text> [flags]',
   options: [
     { flag: '--prompt <text>',             description: 'Image description (required)', required: true },
-    { flag: '--model <model>',             description: 'Model ID. Run with --list-models to see all options.' },
+    { flag: '--model <model>',             description: 'Built-in shortcut model ID. For gateway-only models, use `sac model search` + `sac generate submit`.' },
     { flag: '--list-models',               description: 'List all available image models grouped by provider', type: 'boolean' },
     { flag: '--provider <name>',           description: 'Filter --list-models output by provider name' },
     // SeaArt
@@ -110,7 +110,7 @@ export default defineCommand({
     const providerDef = getProvider(model);
     if (!providerDef) {
       throw new CLIError(
-        `Unknown model "${model}". Run \`sac generate image --list-models\` to see all options.`,
+        `Unknown built-in image model "${model}". If this model exists in the gateway, run \`sac model search --query ${model}\`, inspect it with \`sac model get <model-id>\`, then call it with \`sac generate submit --body-json ...\`. Use \`sac generate image --list-models\` only for built-in shortcuts.`,
         ExitCode.USAGE,
       );
     }

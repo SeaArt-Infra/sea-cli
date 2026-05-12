@@ -136,6 +136,13 @@ flag 名称规则：`--some-flag` → camelCase `someFlag`（`kebabToCamel` 转�
 
 ## 多模态 API（图像生成）
 
+### 模型发现规则
+
+- `generate image` / `generate video` / `generate audio` / `generate 3d` 是本地内置模型的快捷封装，不等于完整模型目录。
+- 新增模型、网关已有但 sac 未内置的模型、或任何不确定参数的模型，必须走 `sac model search` -> `sac model get <model-id>` -> `sac generate submit --body-json ...`。
+- 不要通过猜测模型名、字段名、flag 名来调用未内置模型。`model get` 返回的 Body Template 和 Fields 是这类模型的唯一调用契约。
+- `--list-models` 只用于查看本地快捷封装；排查“为什么模型不认识”时，优先提示用户用 `sac model search --query <name> --output json`。
+
 ### 端点
 - 创建任务：`POST /model/v1/generation`
 - 查询任务：`GET /model/v1/generation/task/{id}`

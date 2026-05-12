@@ -79,6 +79,23 @@ describe('generate audio command', () => {
     );
   });
 
+  it('directs unknown models to gateway discovery', async () => {
+    await assert.rejects(
+      () => generateAudioCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({ model: 'not-a-real-audio-model', prompt: 'ambient texture', dryRun: true }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('not-a-real-audio-model'));
+        assert.ok(err.message.includes('sac model search --query not-a-real-audio-model'));
+        assert.ok(err.message.includes('sac model get <model-id>'));
+        assert.ok(err.message.includes('sac generate submit --body-json'));
+        return true;
+      },
+    );
+  });
+
   it('rejects MiniMax-only --bitrate for non-MiniMax audio models', async () => {
     await assert.rejects(
       () => generateAudioCommand.execute(

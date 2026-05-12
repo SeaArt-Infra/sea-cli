@@ -79,6 +79,23 @@ describe('generate video command', () => {
     );
   });
 
+  it('directs unknown models to gateway discovery', async () => {
+    await assert.rejects(
+      () => generateVideoCommand.execute(
+        makeConfig({ dryRun: true }),
+        makeFlags({ model: 'not-a-real-video-model', prompt: 'slow dolly shot', dryRun: true }),
+      ),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.ok(err.message.includes('not-a-real-video-model'));
+        assert.ok(err.message.includes('sac model search --query not-a-real-video-model'));
+        assert.ok(err.message.includes('sac model get <model-id>'));
+        assert.ok(err.message.includes('sac generate submit --body-json'));
+        return true;
+      },
+    );
+  });
+
   it('supports volces_seedance_3_0 dry-run', async () => {
     const parsed = await captureJson(() =>
       generateVideoCommand.execute(

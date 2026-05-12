@@ -56,7 +56,7 @@ export default defineCommand({
   usage: 'sac generate 3d [--model <model>] [--prompt <text> | --image-url <url> | --image-base64 <data> | --image-urls <url>...] [flags]',
   options: [
     { flag: '--prompt <text>',      description: '3D prompt (required for prompt-driven models)' },
-    { flag: '--model <model>',      description: 'Model ID. Run with --list-models to see all options.' },
+    { flag: '--model <model>',      description: 'Built-in shortcut model ID. For gateway-only models, use `sac model search` + `sac generate submit`.' },
     { flag: '--list-models',        description: 'List all available 3D models grouped by provider', type: 'boolean' },
     { flag: '--provider <name>',    description: 'Filter --list-models output by provider name' },
     { flag: '--image-url <url>',    description: 'Input image URL' },
@@ -130,7 +130,7 @@ export default defineCommand({
     const providerDef = getProvider(model);
     if (!providerDef) {
       throw new CLIError(
-        `Unknown model "${model}". Run \`sac generate 3d --list-models\` to see all options.`,
+        `Unknown built-in 3D model "${model}". If this model exists in the gateway, run \`sac model search --query ${model}\`, inspect it with \`sac model get <model-id>\`, then call it with \`sac generate submit --body-json ...\`. Use \`sac generate 3d --list-models\` only for built-in shortcuts.`,
         ExitCode.USAGE,
       );
     }

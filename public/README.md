@@ -58,6 +58,8 @@ Rules:
 - `--output json` is rejected by `chat --stream`, interactive `chat`, `generate task --output-only-url`, and `update`
 - If `sac` is not on `PATH`, use `"$(cat .sac-bin-path)"` instead
 - Full flag tables, output shapes, and model lists are in `SKILL.md`
+- If a requested model is not a documented built-in shortcut, use `sac model search --query <name> --output json`, then `sac model get <model-id>`, then `sac generate submit --body-json '...'`
+- `--list-models` is only the local shortcut list; `model search` is the gateway catalog
 
 If you are Claude Code, read `CLAUDE.md` after this for hooks guidance and Claude-specific operating rules.
 
