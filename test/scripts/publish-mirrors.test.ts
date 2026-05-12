@@ -10,8 +10,7 @@ describe('publish-mirrors script', () => {
     const source = readFileSync(scriptPath, 'utf8');
 
     assert.match(source, /process\.env\.SAC_GITLAB_REMOTE \?\? 'gitlab'/);
-    assert.match(source, /process\.env\.SAC_GITHUB_REMOTE \?\? 'git@github\.com:duyu654\/SeaArt_CLI\.git'/);
-    assert.doesNotMatch(source, /SeaVerseAI\/sea-cli/);
+    assert.match(source, /process\.env\.SAC_GITHUB_REMOTE \?\? 'git@github\.com:SeaVerseAI\/sea-cli\.git'/);
   });
 
   it('masks token-bearing HTTPS remotes before logging them', () => {

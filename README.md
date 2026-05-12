@@ -96,13 +96,13 @@ This flow does three things:
 Default remotes:
 
 - GitLab: `gitlab`
-- GitHub public mirror: `git@github.com:duyu654/SeaArt_CLI.git`
+- GitHub public mirror: `git@github.com:SeaVerseAI/sea-cli.git`
 
 Optional overrides:
 
 ```bash
 export SAC_GITLAB_REMOTE=gitlab
-export SAC_GITHUB_REMOTE=git@github.com:duyu654/SeaArt_CLI.git
+export SAC_GITHUB_REMOTE=git@github.com:SeaVerseAI/sea-cli.git
 export SAC_PUBLIC_GIT_USER_NAME="sac release bot"
 export SAC_PUBLIC_GIT_USER_EMAIL="sac-release-bot@local"
 ```

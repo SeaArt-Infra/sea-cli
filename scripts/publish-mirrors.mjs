@@ -19,10 +19,13 @@ const skipGithub = args.has('--skip-github');
 const skipRelease = args.has('--skip-release');
 
 const gitlabRemote = process.env.SAC_GITLAB_REMOTE ?? 'gitlab';
-const githubRemote = process.env.SAC_GITHUB_REMOTE ?? 'git@github.com:duyu654/SeaArt_CLI.git';
+const githubRemote = process.env.SAC_GITHUB_REMOTE ?? 'git@github.com:SeaVerseAI/sea-cli.git';
 const publicGitUserName = process.env.SAC_PUBLIC_GIT_USER_NAME ?? 'sac release bot';
 const publicGitUserEmail = process.env.SAC_PUBLIC_GIT_USER_EMAIL ?? 'sac-release-bot@local';
 const versionTag = `v${pkg.version}`;
+const publicDescription =
+  process.env.SAC_PUBLIC_DESCRIPTION ??
+  `SeaArt CLI binary-only public mirror. Current release ${versionTag}.`;
 const sourceBranch = currentBranch();
 const sourceCommit = runCapture('git', ['rev-parse', 'HEAD']);
 const sourceCommitShort = sourceCommit.slice(0, 7);
@@ -89,6 +92,46 @@ function resolveGithubRepoSlug() {
 
 function maskRemote(remote) {
   return remote.replace(/(https?:\/\/)([^/@]+)@/i, '$1***@');
+}
+
+async function githubRequest(repoSlug, path, init = {}) {
+  const token = process.env.GITHUB_TOKEN;
+  if (!token) {
+    console.warn(`Skipping GitHub metadata update for ${repoSlug}: GITHUB_TOKEN is not set.`);
+    return null;
+  }
+
+  const res = await fetch(`https://api.github.com/repos/${repoSlug}${path}`, {
+    ...init,
+    headers: {
+      'Authorization': `Bearer ${token}`,
+      'Accept': 'application/vnd.github+json',
+      'Content-Type': 'application/json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'sac-mirror-publisher',
+      ...init.headers,
+    },
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    fail(`GitHub API ${res.status} ${res.statusText}: ${text}`);
+  }
+
+  if (res.status === 204) return null;
+  return res.json();
+}
+
+async function updateGithubMetadata(repoSlug) {
+  if (skipRelease || dryRun) return;
+
+  await githubRequest(repoSlug, '', {
+    method: 'PATCH',
+    body: JSON.stringify({
+      description: publicDescription,
+      homepage: `https://github.com/${repoSlug}/releases/tag/${versionTag}`,
+    }),
+  });
 }
 
 function ensureReleaseArtifacts() {
@@ -187,12 +230,14 @@ function gitCaptureIn(dir, args) {
   };
 }
 
-function pushGithubPublicMirror() {
+async function pushGithubPublicMirror() {
   if (skipGithub) return;
 
   const tempRoot = mkdtempSync(join(tmpdir(), 'sac-public-'));
   const cloneDir = join(tempRoot, 'repo');
   const repoSlug = resolveGithubRepoSlug();
+
+  await updateGithubMetadata(repoSlug);
 
   console.log(`Preparing public mirror from ${maskRemote(githubRemote)}`);
   gitIn(projectRoot, ['clone', githubRemote, cloneDir]);
@@ -261,4 +306,4 @@ function pushGithubPublicMirror() {
 ensureCleanWorktree();
 buildArtifacts();
 pushGitlab(sourceBranch);
-pushGithubPublicMirror();
+await pushGithubPublicMirror();

@@ -19,6 +19,22 @@ function parseBooleanEnv(name, defaultValue = false) {
   return value === '1' || value.toLowerCase() === 'true';
 }
 
+function defaultReleaseBody(tag) {
+  return [
+    `SeaArt CLI binary-only release ${tag}.`,
+    '',
+    'Install from the public mirror:',
+    '',
+    '```bash',
+    'bash install.sh',
+    'source ./.sac-env',
+    'sac --version',
+    '```',
+    '',
+    'This release ships standalone binaries only. Source code is not included in the public mirror.',
+  ].join('\n');
+}
+
 function normalizeTag(tag) {
   if (!tag) return `v${pkg.version}`;
   return tag.startsWith('v') ? tag : `v${tag}`;
@@ -118,7 +134,7 @@ async function findRelease(repo, tag) {
 }
 
 async function upsertRelease(repo, tag, name) {
-  const body = process.env.RELEASE_BODY ?? '';
+  const body = process.env.RELEASE_BODY ?? defaultReleaseBody(tag);
   const draft = parseBooleanEnv('RELEASE_DRAFT', false);
   const prerelease = parseBooleanEnv('RELEASE_PRERELEASE', false);
   const makeLatest = process.env.RELEASE_LATEST ?? 'true';
