@@ -20,7 +20,7 @@ npm install          # Install dependencies
 npm run build        # Build dist/sac.mjs
 npm run lint         # ESLint static analysis (src/ test/ build.ts)
 npm run typecheck    # Type-check without emitting
-npm test             # Compile and run tests (75 cases)
+npm test             # Compile and run the full test suite
 
 # Build and run
 npm run build && node dist/sac.mjs --help
@@ -128,7 +128,8 @@ Config file is written atomically (`.tmp` → rename). Permissions: 600.
 - Branch: `main`
 - Commit style: `feat:`, `fix:`, `chore:`, `docs:`
 - Breaking changes: `BREAKING CHANGE:` in commit body + bump MAJOR version
-- Do not commit `node_modules/`, `dist/`, `*.tgz`
+- Do not commit `node_modules/`, generated `dist/` output, local archives, or `*.tgz`
+- `dist/sac.mjs` is the local npm publish bundle. Rebuild it before `npm publish`, but do not commit it.
 
 ## Versioning & Releases
 
@@ -140,18 +141,20 @@ Version format: `MAJOR.MINOR.PATCH` (Semantic Versioning)
 | Bug fix, docs, refactor | PATCH |
 | Remove/rename command, flag, or JSON output field | MAJOR |
 
-**The tag and `package.json` version MUST match.** The version string inside `dist/sac.mjs` is injected at build time from `package.json`. If they diverge, users will see the wrong version after updating.
+**The tag and `package.json` version MUST match.** The npm bundle version is injected from `package.json` during `npm run build`, so always rebuild immediately before `npm publish`.
 
 **Release steps (in order):**
 
 ```bash
 # 1. Edit package.json version field
-# 2. Rebuild to inject new version into bundle
+# 2. Rebuild locally to inject the new version into the npm bundle
 npm run build
-# 3. Commit both files together
-git add package.json dist/sac.mjs && git commit -m "chore: bump version to X.Y.Z"
-# 4. Push commit, then tag
+# 3. Commit source/docs/metadata only; do not commit dist/
+git add package.json package-lock.json src test README.md AGENTS.md CLAUDE.md skill .gitignore LICENSE && git commit -m "chore: release X.Y.Z"
+# 4. Push commit, then tag if needed
 git push && git tag vX.Y.Z && git push origin vX.Y.Z
+# 5. Publish the npm package
+npm publish --access public
 ```
 
 Never tag before building. Never tag without updating `package.json`.

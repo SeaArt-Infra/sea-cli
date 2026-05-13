@@ -4,24 +4,20 @@ import { ExitCode } from '../../errors/codes';
 import { selfUpdate } from '../../updater';
 import type { Config } from '../../config/schema';
 import type { GlobalFlags } from '../../types/flags';
-import { detectOutputFormat } from '../../output/formatter';
 import { CLI_VERSION } from '../../version';
 
 export default defineCommand({
   name: 'update',
-  description: 'Update sac to the latest version',
+  description: 'Show how to update sac',
   usage: 'sac update',
   options: [
-    { flag: '--force', description: 'Re-install even if already up to date', type: 'boolean' },
+    { flag: '--force', description: 'Accepted for compatibility; no binary reinstall is performed', type: 'boolean' },
   ],
   examples: [
     'sac update',
-    'sac update --force',
-    'sac update --quiet',
   ],
   async run(config: Config, flags: GlobalFlags) {
-    const format = detectOutputFormat(config.output);
-    if (format === 'json') {
+    if (flags.output === 'json' || process.env.SAC_OUTPUT === 'json') {
       throw new CLIError(
         'The update command does not support --output json.',
         ExitCode.USAGE,
@@ -29,16 +25,9 @@ export default defineCommand({
       );
     }
 
-    try {
-      await selfUpdate(CLI_VERSION, {
-        quiet: config.quiet,
-        force: flags.force as boolean || false,
-      });
-    } catch (err) {
-      throw new CLIError(
-        (err as Error).message,
-        ExitCode.NETWORK,
-      );
-    }
+    await selfUpdate(CLI_VERSION, {
+      quiet: config.quiet,
+      force: flags.force as boolean || false,
+    });
   },
 });

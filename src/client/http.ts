@@ -5,6 +5,7 @@ import { ExitCode } from '../errors/codes';
 import { mapApiError } from '../errors/api';
 import { resolveApiKey } from '../auth/resolver';
 import { CLI_VERSION } from '../version';
+import { maskToken } from '../utils/token';
 
 export interface RequestOpts {
   url: string;
@@ -101,7 +102,7 @@ async function doFetch(config: Config, opts: RequestOpts): Promise<Response> {
 
     if (config.verbose) {
       process.stderr.write(`> ${opts.method ?? 'GET'} ${opts.url}\n`);
-      process.stderr.write(`> Auth: ${resolved.token.slice(0, 8)}...\n`);
+      process.stderr.write(`> Auth: ${maskToken(resolved.token)}\n`);
     }
   }
 

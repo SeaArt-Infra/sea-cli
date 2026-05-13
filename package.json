@@ -1,8 +1,29 @@
 {
   "name": "sac-cli",
-  "version": "0.1.3",
-  "description": "CLI for the SeaArt AI Platform",
+  "version": "0.1.4",
+  "description": "SeaArt CLI (sac) for AI generation, model discovery, and task management",
   "type": "module",
+  "license": "MIT",
+  "author": "SEA",
+  "homepage": "https://github.com/SeaVerseAI/sea-cli#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SeaVerseAI/sea-cli.git"
+  },
+  "bugs": {
+    "url": "https://github.com/SeaVerseAI/sea-cli/issues"
+  },
+  "keywords": [
+    "seaart",
+    "sac",
+    "cli",
+    "ai",
+    "generation",
+    "image",
+    "video",
+    "audio",
+    "3d"
+  ],
   "engines": {
     "node": ">=18"
   },
@@ -14,18 +35,16 @@
   ],
   "scripts": {
     "build": "node build.ts",
-    "build:release": "node scripts/build-release.mjs",
-    "build:release:all": "node scripts/build-release-all.mjs --clean",
     "lint": "eslint src/ test/ build.ts",
-    "publish:mirrors": "node scripts/publish-mirrors.mjs",
-    "release:compress": "node scripts/release-compress.mjs",
-    "release:publish": "node scripts/publish-release.mjs",
-    "release:checksums": "node scripts/release-checksums.mjs",
-    "release:local": "npm run build:release:all && npm run release:compress && npm run release:checksums && npm run release:publish",
+    "prepublishOnly": "npm run lint && npm run typecheck && npm test && npm run build",
     "typecheck": "tsc --noEmit",
     "test": "node build.ts --test && node --test 'dist/test/**/*.test.js'",
     "test:e2e": "node build.ts --e2e && node dist/test/integration/all-models.js",
     "test:e2e:async": "node build.ts --e2e && TEST_ASYNC=1 node dist/test/integration/all-models.js"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   },
   "devDependencies": {
     "@clack/prompts": "^0.7.0",

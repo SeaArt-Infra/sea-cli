@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync } from 'fs';
 import { execSync } from 'child_process';
 import { globSync } from 'fs';
 import { dirname } from 'path';
@@ -32,6 +32,7 @@ if (!isTest && !isE2E) {
   console.log(`dist/sac.mjs  ${size}KB`);
 } else if (isE2E) {
   // Build integration test bundle
+  rmSync('dist/test/integration', { recursive: true, force: true });
   execSync('mkdir -p dist/test/integration');
   execSync(
     `${esbuild} test/integration/all-models.ts --bundle --platform=node --target=node18 --outfile=dist/test/integration/all-models.js --format=esm --external:node:* --external:undici`,
@@ -40,6 +41,7 @@ if (!isTest && !isE2E) {
   console.log('Built integration test bundle');
 } else {
   // Build test files (each as its own bundle, not minified, with source maps)
+  rmSync('dist/test', { recursive: true, force: true });
   const testFiles = globSync('test/**/*.test.ts');
   for (const file of testFiles) {
     const outFile = file.replace(/^test\//, 'dist/test/').replace(/\.ts$/, '.js');

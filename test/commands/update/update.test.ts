@@ -28,7 +28,7 @@ function makeConfig(overrides: Partial<Config> = {}): Config {
 describe('update command', () => {
   it('rejects --output json', async () => {
     await assert.rejects(
-      () => updateCommand.execute(makeConfig({ output: 'json' }), {}),
+      () => updateCommand.execute(makeConfig({ output: 'json' }), { output: 'json' }),
       (err: unknown) => {
         assert.ok(err instanceof CLIError);
         assert.strictEqual(err.exitCode, ExitCode.USAGE);
@@ -36,5 +36,42 @@ describe('update command', () => {
         return true;
       },
     );
+  });
+
+  it('allows auto-json non-TTY output to fall back to text instructions', async () => {
+    const originalWrite = process.stdout.write;
+    let stdout = '';
+
+    process.stdout.write = ((chunk: string | Uint8Array) => {
+      stdout += chunk.toString();
+      return true;
+    }) as typeof process.stdout.write;
+
+    try {
+      await updateCommand.execute(makeConfig({ output: 'json', quiet: false }), {});
+    } finally {
+      process.stdout.write = originalWrite;
+    }
+
+    assert.match(stdout, /npm install -g sac-cli@latest/);
+  });
+
+  it('prints npm and source update instructions', async () => {
+    const originalWrite = process.stdout.write;
+    let stdout = '';
+
+    process.stdout.write = ((chunk: string | Uint8Array) => {
+      stdout += chunk.toString();
+      return true;
+    }) as typeof process.stdout.write;
+
+    try {
+      await updateCommand.execute(makeConfig({ output: 'text', quiet: false }), {});
+    } finally {
+      process.stdout.write = originalWrite;
+    }
+
+    assert.match(stdout, /npm install -g sac-cli@latest/);
+    assert.match(stdout, /git pull && npm install && npm run build/);
   });
 });

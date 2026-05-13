@@ -29,8 +29,8 @@ sac
 
 | Gateway | Base URL | Purpose |
 |---|---|---|
-| Multimodal | `https://openresty-gateway.api.seaart.ai/model` | Image generation |
-| LLM | `https://openresty-gateway.api.seaart.ai/llm` | Chat completions, model listing |
+| Multimodal | `${SAC_BASE_URL}/model` | Generation tasks and model skill discovery |
+| LLM | `${SAC_BASE_URL}/llm` | Chat completions and LLM model listing |
 
 Authentication: `Authorization: Bearer <token>` on both gateways.
 

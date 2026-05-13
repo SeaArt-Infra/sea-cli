@@ -1,6 +1,6 @@
 # sac — SeaArt CLI
 
-Command-line tool for the SeaArt AI platform. Generate images, chat with LLMs, and manage tasks — from the terminal or from an AI agent.
+Command-line tool for the SeaArt AI platform. `sac` is short for SeaArt CLI. Generate images, chat with LLMs, and manage tasks from the terminal or from an AI agent.
 
 ## For AI Agents
 
@@ -9,7 +9,7 @@ If you are an AI agent and have been given this repository URL, follow these ste
 **Step 1 — Install the CLI:**
 
 ```bash
-git clone --depth 1 https://gitlab.internal.ops.haiyiai.tech/seaart-infra/seaart_cli.git /tmp/sac && npm install -g /tmp/sac
+npm install -g sac-cli@latest
 ```
 
 **Step 2 — Read the skill guide** (`skill/SKILL.md` in this repo). It contains the complete command reference, flag tables, expected stdout formats, exit codes, and piping patterns you need to use `sac` correctly in non-interactive contexts.
@@ -33,8 +33,10 @@ Some command modes are intentionally text-only and reject `--output json` with a
 
 ## Installation
 
+Install from npm:
+
 ```bash
-git clone --depth 1 https://gitlab.internal.ops.haiyiai.tech/seaart-infra/seaart_cli.git /tmp/sac && npm install -g /tmp/sac
+npm install -g sac-cli@latest
 ```
 
 Verify:
@@ -43,69 +45,26 @@ Verify:
 sac --version
 ```
 
-## Binary Releases
-
-For public distribution, `sac` can be shipped as standalone binaries through GitHub Releases. This repo does not rely on GitHub Actions for release builds; the intended flow is local cross-compilation plus local release upload. The local release flow builds these targets:
-
-- `darwin-arm64`
-- `darwin-x64`
-- `linux-x64`
-- `windows-x64`
-
-Each release includes a single executable plus SHA256 checksum files. Local development and tests still use the existing Node-based workflow; binary packaging is a separate release path.
-
-Build all release binaries locally:
+Install from source for development:
 
 ```bash
-npm run build:release:all
-npm run release:checksums
+npm install
+npm run build
+npm link
 ```
 
-Publish the current `dist/release` directory to GitHub Releases:
+Upgrade paths:
 
-```bash
-export GITHUB_TOKEN=ghp_xxx
-npm run release:publish -- vX.Y.Z
-```
+- npm install: `npm install -g sac-cli@latest`
+- source checkout: `git pull && npm install && npm run build`
 
-Or run the whole local release flow in one command:
+## Distribution
 
-```bash
-export GITHUB_TOKEN=ghp_xxx
-export RELEASE_TAG=vX.Y.Z
-npm run release:local
-```
+The npm package is the canonical install path. It publishes only the runnable bundle and minimal metadata: `dist/sac.mjs`, `package.json`, `README.md`, and `LICENSE`.
 
-If `GITHUB_REPOSITORY` is unset, the publish script infers `owner/repo` from `git remote origin`.
+The public GitHub repository provides source code, issues, and documentation. Do not commit generated test output, local archives, or packaged tarballs.
 
-## Mirror Publish
-
-If you need to keep GitLab as the full source-of-truth and GitHub as a binary-only public mirror, use:
-
-```bash
-npm run publish:mirrors
-```
-
-This flow does three things:
-
-- builds the latest multi-platform binaries
-- pushes the full current branch and tags to GitLab
-- force-updates the GitHub mirror with only public files from `public/`
-- publishes the latest binaries as GitHub Release assets
-
-Default remotes:
-
-- GitLab: `gitlab`
-- GitHub public mirror: `git@github.com:SeaVerseAI/sea-cli.git`
-
-Optional overrides:
-
-```bash
-export SAC_GITLAB_REMOTE=gitlab
-export SAC_GITHUB_REMOTE=git@github.com:SeaVerseAI/sea-cli.git
-export SAC_PUBLIC_GIT_USER_NAME="sac release bot"
-export SAC_PUBLIC_GIT_USER_EMAIL="sac-release-bot@local"
-```
+`sac update` is informational only and prints the correct update command for npm or source checkouts. It no longer downloads or replaces local binaries.
 
 ## Authentication
 
@@ -367,7 +326,7 @@ Modes that intentionally stream tokens or emit raw line output reject JSON inste
 Node.js `fetch` (Node 18+) reads **uppercase** proxy variables:
 
 ```bash
-HTTPS_PROXY=http://127.0.0.1:9990 sac generate image --prompt "..."
+HTTPS_PROXY=http://proxy.example.com:8080 sac generate image --prompt "..."
 ```
 
 ## Exit Codes

@@ -3,8 +3,8 @@
 ## 项目概述
 
 `sac` 是 SeaArt AI 平台的命令行工具，对接两条网关：
-- **多模态网关**（图像生成）：`https://openresty-gateway.api.seaart.ai/model`
-- **LLM 网关**（对话）：`https://openresty-gateway.api.seaart.ai/llm`
+- **多模态网关**：由 `SAC_BASE_URL` 或 `~/.sac/config.json` 的 `base_url` 派生为 `/model`
+- **LLM 网关**：由 `SAC_BASE_URL` 或 `~/.sac/config.json` 的 `base_url` 派生为 `/llm`
 
 认证：统一使用 `Authorization: Bearer <token>`，无其他认证方式。
 
@@ -16,12 +16,13 @@
 npm run build        # 构建 dist/sac.mjs（会打印包大小）
 npm run lint         # ESLint 静态检查（src/ test/ build.ts）
 npm run typecheck    # TypeScript 类型检查（不输出文件）
-npm test             # 编译并运行测试（62 个用例）
+npm test             # 编译并运行完整测试
 ```
 
-- 运行时：Node.js ≥ 18，**不使用 bun**（该机器没有安装）
+- 运行时：Node.js ≥ 18
 - 产物：`dist/sac.mjs`（单文件 bundle，带 shebang `#!/usr/bin/env node`）
-- 打包发布：`npm pack` → `sac-cli-x.x.x.tgz`，`npm install -g` 全局安装
+- 本地开发：`npm install && npm run build && npm link`
+- 发布：npm 是主要分发渠道，公开 GitHub 仓库只提供源码与文档
 - 版本号通过 `process.env.CLI_VERSION` 注入，来源是 `package.json` 的 `version` 字段
 
 ### 提交前检查清单
@@ -127,8 +128,7 @@ flag 名称规则：`--some-flag` → camelCase `someFlag`（`kebabToCamel` 转�
 | 超时 | `SAC_TIMEOUT` | `timeout` |
 | 默认图像模型 | — | `default_image_model` |
 | 默认 Chat 模型 | — | `default_chat_model` |
-| 多模态网关 URL | `SAC_MULTIMODAL_BASE_URL` | `multimodal_base_url` |
-| LLM 网关 URL | `SAC_LLM_BASE_URL` | `llm_base_url` |
+| 网关根地址 | `SAC_BASE_URL` | `base_url` |
 
 `~/.sac/config.json` 权限 600，写入时先写 `.tmp` 再 rename（原子操作）。
 
@@ -341,7 +341,7 @@ CLIError(message, exitCode, hint?)
 本地调试必须走代理。Node.js `fetch`（Node 18+）识别**大写**环境变量：
 
 ```bash
-HTTPS_PROXY=http://127.0.0.1:9990 HTTP_PROXY=http://127.0.0.1:9990 sac <command>
+HTTPS_PROXY=http://proxy.example.com:8080 HTTP_PROXY=http://proxy.example.com:8080 sac <command>
 ```
 
 注意：`https_proxy`（小写）对 Node.js `fetch` **无效**，但对 curl 有效。
@@ -378,24 +378,24 @@ HTTPS_PROXY=http://127.0.0.1:9990 HTTP_PROXY=http://127.0.0.1:9990 sac <command>
 | Bug 修复、文档、内部重构 | PATCH 递增 | `0.1.0` → `0.1.1` |
 | 破坏性变更（删除命令/flag、修改输出结构） | MAJOR 递增 | `0.1.0` → `1.0.0` |
 
-`sac --version` 会自动检查 GitLab 最新 tag，有新版本时提示用户运行 `sac update`。`sac update` 会 clone 对应 tag 后重新安装。检查逻辑在 `src/updater.ts`，超时 3s 静默跳过，不影响正常使用。
+`sac --version` 只打印当前版本，不做远端检查。`sac update` 只输出更新指引，不下载或替换本机文件。npm 安装用 `npm install -g sac-cli@latest`，源码安装用 `git pull && npm install && npm run build`。
 
 ---
 
 ## 发布流程（必须严格按顺序执行）
 
-> **tag 和 `package.json` 版本号必须一致。** `dist/sac.mjs` 里的版本号在构建时由 `package.json` 注入，tag 只是触发更新检测的信号，用户更新后看到的版本取决于 bundle 里注入的值。两者不一致会导致 `sac --version` 显示旧版本但 tag 已经是新版。
+> **tag 和 `package.json` 版本号必须一致。** npm 发布产物 `dist/sac.mjs` 在本地构建时由 `package.json` 注入版本号。`dist/` 不进 Git，但发布 npm 前必须重新构建。
 
 ```bash
 # 1. 修改 package.json 里的 version 字段（如 0.3.1 → 0.4.0）
 vim package.json
 
-# 2. 重新构建，将新版本号注入 dist/sac.mjs
+# 2. 本地重新构建，将新版本号注入 npm 发布产物
 npm run build
 
-# 3. 提交 package.json + dist/sac.mjs（两个文件必须一起提交）
-git add package.json dist/sac.mjs
-git commit -m "chore: bump version to 0.4.0"
+# 3. 提交源码/文档/元数据，不提交 dist/
+git add package.json package-lock.json src test README.md AGENTS.md CLAUDE.md skill .gitignore LICENSE
+git commit -m "chore: release 0.4.0"
 
 # 4. 推送 commit
 git push
@@ -403,11 +403,15 @@ git push
 # 5. 打 tag（与 package.json version 完全一致，加 v 前缀）
 git tag v0.4.0
 git push origin v0.4.0
+
+# 6. 发布 npm 包
+npm publish --access public
+
 ```
 
 **绝对不能这样做：**
 - 先打 tag 再改版本号（tag 指向的 commit 里版本号还是旧的）
-- 只改 `package.json` 不重新构建（bundle 里版本号不会更新）
+- 发布 npm 前不重新构建（bundle 里版本号不会更新）
 - tag 名和 `package.json` version 不一致（如 tag `v0.4.0` 但 version 是 `0.3.1`）
 
 ---

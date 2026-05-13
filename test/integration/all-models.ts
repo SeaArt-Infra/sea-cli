@@ -5,7 +5,8 @@
  *   SAC_API_KEY=sa-xxx node --experimental-strip-types test/integration/all-models.ts
  *
  * 可选环境变量：
- *   HTTPS_PROXY / HTTP_PROXY  — 本地代理（如 http://127.0.0.1:9990）
+ *   HTTPS_PROXY / HTTP_PROXY  — 可选代理（如 http://proxy.example.com:8080）
+ *   SAC_BASE_URL              — 网关根地址；脚本会自动派生 /model 和 /llm
  *   TEST_ASYNC=1              — 只验证任务提交，不轮询等待结果（快）
  *   TEST_FILTER=sdxl,z_image — 只跑逗号分隔的模型列表
  *   TEST_TIMEOUT=600          — 单个任务超时秒数（默认 300）
@@ -40,7 +41,7 @@ const FILTER_RAW    = process.env['TEST_FILTER'] ?? '';
 const FILTER        = FILTER_RAW ? new Set(FILTER_RAW.split(',').map(s => s.trim())) : null;
 const TIMEOUT_S     = Number(process.env['TEST_TIMEOUT'] ?? 600);
 const CONCURRENCY   = Number(process.env['TEST_CONCURRENCY'] ?? 5);
-const GATEWAY       = 'https://openresty-gateway.api.seaart.ai/model';
+const GATEWAY_ROOT  = process.env['SAC_BASE_URL'] ?? '';
 
 // ── 测试用例表 ────────────────────────────────────────────────────────────────
 
@@ -224,7 +225,7 @@ async function runCase(c: Case): Promise<Result> {
 
   const config = loadConfig({
     apiKey: API_KEY,
-    multimodalBaseUrl: GATEWAY,
+    baseUrl: GATEWAY_ROOT,
     timeout: TIMEOUT_S,
     quiet: true,
     verbose: false,
@@ -282,7 +283,13 @@ async function runCase(c: Case): Promise<Result> {
 async function main() {
   if (!API_KEY) {
     console.error(red('✗ SAC_API_KEY is not set. Run:'));
-    console.error(red('  SAC_API_KEY=sa-xxx node dist/test/integration/all-models.js'));
+    console.error(red('  SAC_API_KEY=sa-xxx SAC_BASE_URL=https://gateway.example.com node dist/test/integration/all-models.js'));
+    process.exit(1);
+  }
+
+  if (!GATEWAY_ROOT) {
+    console.error(red('✗ SAC_BASE_URL is not set. Run:'));
+    console.error(red('  SAC_API_KEY=sa-xxx SAC_BASE_URL=https://gateway.example.com node dist/test/integration/all-models.js'));
     process.exit(1);
   }
 
@@ -292,7 +299,7 @@ async function main() {
 
   console.log(bold(`\nSAC Integration Test — ${cases.length} models (${active.length} active, ${skipped.length} skipped)`));
   if (FILTER) console.log(yellow(`  FILTER: ${[...FILTER].join(', ')}`));
-  console.log(dim(`  Gateway: ${GATEWAY}`));
+  console.log(dim(`  Gateway: ${GATEWAY_ROOT}`));
   console.log(dim(`  Concurrency: ${CONCURRENCY} at a time`));
   console.log();
 

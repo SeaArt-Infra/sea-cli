@@ -9,6 +9,15 @@ description: Use sac (SeaArt CLI) to generate images, video, audio, and 3D asset
 
 ### Installation
 
+Preferred npm install:
+
+```bash
+npm install -g sac-cli@latest
+sac --version
+```
+
+Source checkout install for development:
+
 ```bash
 npm install
 npm run build
@@ -16,22 +25,19 @@ npm link
 sac --version
 ```
 
-If you are using the binary-only public mirror instead of this source repo, follow `public/README.md` / `public/CLAUDE.md`; do not use `npm install`.
+This source checkout remains the canonical command reference for agents.
 
 ### Keeping Up to Date
 
-Run `sac --version` — if a newer tag exists on GitHub, the CLI will print an update notice to stderr:
-
-```
-  Update available: 0.1.0 → 0.2.0
-  Run: sac update
-```
-
-When you see this, run `sac update` before proceeding. Always use the latest version to avoid missing commands or changed behavior.
+Use the latest npm package unless you are intentionally working from a source checkout:
 
 ```bash
-sac --version   # prints version and checks for updates
+npm install -g sac-cli@latest
 ```
+
+For source checkouts: `git pull && npm install && npm run build`.
+
+`sac update` is informational only. It prints the npm/source update commands and does not download or replace binaries.
 
 ### Authentication
 
@@ -750,7 +756,7 @@ sac chat models --filter deepseek --output json --quiet \
 Node.js `fetch` (Node 18+) requires **uppercase** proxy variables:
 
 ```bash
-HTTPS_PROXY=http://127.0.0.1:9990 HTTP_PROXY=http://127.0.0.1:9990 sac generate image --prompt "..."
+HTTPS_PROXY=http://proxy.example.com:8080 HTTP_PROXY=http://proxy.example.com:8080 sac generate image --prompt "..."
 ```
 
 Lowercase `https_proxy` is ignored by Node.js `fetch`.
